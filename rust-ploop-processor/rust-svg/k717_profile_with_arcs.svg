@@ -1,7 +1,7 @@
 <svg width="1000" height="800" viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="1000" height="800" fill="white" stroke="none"/>
 <text x="500" y="25" text-anchor="middle" font-family="Arial" font-size="16" fill="black">PLOOP Profile: /1KA-ARCH-P-R-K717 (高度: 5700.0mm)</text>
-<path d="M 78.12 110.34 L 78.12 740.00 L 107.30 740.00 L 105.41 729.75 A 519.41 519.41 0 0 1 108.16 545.77 L 110.37 535.58 L 111.91 528.37 A 530.81 530.81 0 0 1 156.92 404.78 L 160.38 398.26 L 138.53 398.26 L 138.53 161.66 L 414.02 161.68 L 415.13 161.19 A 530.81 530.81 0 0 1 435.38 152.75 L 436.52 152.30 L 436.52 107.32 L 138.53 107.32 L 138.53 60.00 L 68.05 60.00 L 68.05 110.34 L 78.12 110.34 Z" fill="none" stroke="blue" stroke-width="2"/>
+<path d="M 78.12 110.34 L 78.12 740.00 L 107.30 740.00 L 105.41 729.75 A 519.41 519.41 0 0 1 108.16 545.77 L 110.37 535.58 L 111.91 528.37 A 530.81 530.81 0 0 1 156.92 404.78 L 160.38 398.26 L 138.53 398.26 L 138.53 161.66 L 414.02 161.68 L 415.13 161.19 A 530.81 530.81 0 0 1 435.38 152.75 L 436.52 152.30 L 436.52 107.32 L 138.53 107.32 L 138.53 60.00 L 68.05 60.00 L 68.05 110.34 L 78.12 110.34" fill="none" stroke="blue" stroke-width="2"/>
 <circle cx="78" cy="110" r="3" fill="red" stroke="white" stroke-width="1"/>
 <text x="86" y="102" font-family="Arial" font-size="10" font-weight="bold" fill="black">0</text>
 <circle cx="78" cy="740" r="3" fill="red" stroke="white" stroke-width="1"/>

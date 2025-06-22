@@ -190,12 +190,22 @@ impl SimpleSvgGenerator {
         // 使用处理后的顶点绘制路径
         let mut path_vertices = processed_vertices.to_vec();
 
-        // 添加闭合顶点
+        // 确保闭合：手动添加起始顶点作为闭合顶点（与Python版本保持一致）
         if !path_vertices.is_empty() {
             let first = path_vertices[0].clone();
-            path_vertices.push(first);
-            println!("  添加闭合顶点: ({:.2}, {:.2})", processed_vertices[0].x(), processed_vertices[0].y());
+            let last = &path_vertices[path_vertices.len() - 1];
+
+            // 检查首尾顶点是否重合
+            let distance = ((first.x() - last.x()).powi(2) + (first.y() - last.y()).powi(2)).sqrt();
+            if distance > 1.0 { // 如果距离大于1mm，则添加闭合顶点
+                path_vertices.push(first);
+                println!("  添加闭合顶点: ({:.2}, {:.2})", processed_vertices[0].x(), processed_vertices[0].y());
+            } else {
+                println!("  首尾顶点已经重合，无需添加闭合顶点");
+            }
         }
+
+        println!("  路径顶点数: {}", path_vertices.len());
 
         // 起始点
         let start_x = transform_x(path_vertices[0].x());
@@ -291,8 +301,8 @@ impl SimpleSvgGenerator {
             i += 1;
         }
         
-        // 闭合路径
-        path_commands.push("Z".to_string());
+        // 不使用Z命令闭合，因为我们已经手动添加了闭合顶点
+        // 路径会自然地从最后一个顶点连接到起始顶点
         
         Ok(path_commands.join(" "))
     }

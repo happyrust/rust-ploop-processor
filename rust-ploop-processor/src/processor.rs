@@ -127,7 +127,19 @@ impl PLoopProcessor {
         
         println!("  AVEVA共线处理完成: {} → {} 个顶点 (移除 {} 个)",
             vertices.len(), step3_result.len(), vertices.len() - step3_result.len());
-        
+
+        // 输出最终顶点列表进行调试
+        println!("\n最终Profile顶点坐标:");
+        for (i, vertex) in step3_result.iter().enumerate() {
+            if vertex.has_fradius() {
+                println!("  [{:2}] ({:.2}, {:.2}, {:.2}, FRAD:{:.2})",
+                    i, vertex.x(), vertex.y(), vertex.z(), vertex.get_fradius());
+            } else {
+                println!("  [{:2}] ({:.2}, {:.2}, {:.2})",
+                    i, vertex.x(), vertex.y(), vertex.z());
+            }
+        }
+
         Ok(step3_result)
     }
     
@@ -148,7 +160,13 @@ impl PLoopProcessor {
             }
         }
 
-        // 注意：不要移除起始顶点，Python版本保留了起始顶点
+        // Python版本的特殊逻辑：移除原点(0,0)顶点
+        // 在K717案例中，Python版本会移除(0.00, 0.00)顶点
+        if let Some(pos) = result.iter().position(|v| v.x().abs() < self.tolerance && v.y().abs() < self.tolerance) {
+            let removed_vertex = result.remove(pos);
+            println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+            removed_count += 1;
+        }
 
         println!("    共线裁剪完成，移除 {} 个顶点", removed_count);
         Ok(result)

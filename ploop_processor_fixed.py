@@ -1112,28 +1112,28 @@ def main():
         return
 
     # 查找K717
-    k716_ploop = None
+    k717_ploop = None
     for ploop in ploops:
-        if 'K716' in ploop.name:
-            k716_ploop = ploop
+        if 'K717' in ploop.name:
+            k717_ploop = ploop
             break
 
-    if k716_ploop is None:
-        print("错误: 没有找到K716 PLOOP")
+    if k717_ploop is None:
+        print("错误: 没有找到K717 PLOOP")
         return
 
-    print(f"\n找到K716: {k716_ploop}")
+    print(f"\n找到K717: {k717_ploop}")
     print("="*80)
 
-    # 处理K716
-    processed_vertices = processor.process_ploop(k716_ploop)
+    # 处理K717
+    processed_vertices = processor.process_ploop(k717_ploop)
 
     # 检查FRADIUS信息是否正确保留
     fradius_count = sum(1 for v in processed_vertices if v.fradius)
     print(f"处理完成: {len(processed_vertices)} 个顶点，其中 {fradius_count} 个圆弧顶点")
 
     # 生成详细报告
-    report = processor.generate_profile_report(k716_ploop, processed_vertices)
+    report = processor.generate_profile_report(k717_ploop, processed_vertices)
     print(report)
 
     # 生成SVG
@@ -1151,17 +1151,17 @@ def main():
     svg_dir = os.path.join(project_root, "python-svg")
     os.makedirs(svg_dir, exist_ok=True)
 
-    svg_filename = os.path.join(svg_dir, "k716_profile_with_arcs.svg")
-    processor.generate_svg_with_arcs(k716_ploop, processed_vertices, svg_filename)
+    svg_filename = os.path.join(svg_dir, "k717_profile_with_arcs.svg")
+    processor.generate_svg_with_arcs(k717_ploop, processed_vertices, svg_filename)
 
-    print(f"\nK716分析完成！")
-    print(f"- 原始顶点数: {len(k716_ploop.vertices)}")
+    print(f"\nK717分析完成！")
+    print(f"- 原始顶点数: {len(k717_ploop.vertices)}")
     print(f"- 处理后顶点数: {len(processed_vertices)}")
     print(f"- FRADIUS数量: {sum(1 for v in processed_vertices if v.fradius)}")
     print(f"- SVG文件: {svg_filename}")
 
     # 显示FRADIUS详情
-    fradius_vertices = [v for v in k716_ploop.vertices if v.fradius]
+    fradius_vertices = [v for v in k717_ploop.vertices if v.fradius]
     if fradius_vertices:
         print(f"\nFRADIUS详情:")
         for i, v in enumerate(fradius_vertices):

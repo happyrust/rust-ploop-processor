@@ -1,7 +1,7 @@
 <svg width="1000" height="800" viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="1000" height="800" fill="white" stroke="none"/>
 <text x="500" y="25" text-anchor="middle" font-family="Arial" font-size="16" fill="black">PLOOP Profile: /1KA-ARCH-P-R-K704 (高度: 5700.0mm)</text>
-<path d="M 835.15 740.00 L 835.15 60.00 L 60.00 60.00 L 60.00 740.00 L 835.15 740.00 Z" fill="none" stroke="blue" stroke-width="2"/>
+<path d="M 835.15 740.00 L 835.15 60.00 L 60.00 60.00 L 60.00 740.00 L 835.15 740.00" fill="none" stroke="blue" stroke-width="2"/>
 <circle cx="835" cy="740" r="3" fill="red" stroke="white" stroke-width="1"/>
 <text x="843" y="732" font-family="Arial" font-size="10" font-weight="bold" fill="black">0</text>
 <circle cx="835" cy="60" r="3" fill="red" stroke="white" stroke-width="1"/>
