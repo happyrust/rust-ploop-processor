@@ -1,0 +1,169 @@
+-- K716框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+
+NEW FRMWORK /1KA-ARCH-P-R-K716
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS W 13070mm S 32160mm U 14300mm
+ORI Y is S and Z is U
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 5700mm
+SJUS DBOT
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13700mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13700mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13720mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13720mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 14220mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 14220mm N 5200mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 14220mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 14220mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13070mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 13070mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 2240mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 2240mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 2920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 500mm S 920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 500mm S 920mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 500mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 500mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+END
+END
+END 

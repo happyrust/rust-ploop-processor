@@ -1,0 +1,239 @@
+-- K717框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+-- 特征：包含多个FRADIUS圆角的复杂轮廓
+
+NEW FRMWORK /1KA-ARCH-P-R-K717
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS W 26609.73mm S 28000mm U 14300mm
+ORI Y is W and Z is U
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 5700mm
+SJUS DBOT
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 0.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 0.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 900mm N 0.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 900mm N 0.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 900mm S 31272.36mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 900mm S 31272.36mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2349.43mm S 31272.36mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2349.42mm S 31272.34mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 1406.52mm S 26180.73mm U 0mm
+BUIL false
+SHOP false
+FRAD 25797mm
+END
+
+NEW PAVERT
+POS E 2501.52mm S 21119.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2501.52mm S 21119.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3269.47mm S 17537.12mm U 0mm
+BUIL false
+SHOP false
+FRAD 26363.23mm
+END
+
+NEW PAVERT
+POS E 4985.27mm S 14299.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 4985.27mm S 14299.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm S 14299.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm S 14299.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm S 2548.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm S 2548.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 17582.4mm S 2549.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 17582.4mm S 2549.73mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 18135.85mm S 2304mm U 0mm
+BUIL false
+SHOP false
+FRAD 26363.23mm
+END
+
+NEW PAVERT
+POS E 18700mm S 2083.98mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 18700mm S 2083.98mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 18700mm N 150.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 18700mm N 150.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm N 150.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm N 150.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm N 2500.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 3900mm N 2500.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 400mm N 2500.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 400mm N 2500.27mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 400mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 400mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+END
+END
+END 

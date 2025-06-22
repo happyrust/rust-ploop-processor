@@ -1,0 +1,87 @@
+-- K704框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+
+NEW FRMWORK /1KA-ARCH-P-R-K704
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS W 5170mm S 39218.08mm U 14300mm
+ORI Y is W and Z is U
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 5700mm
+SJUS DBOT
+
+NEW PAVERT
+POS E 0.08mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0.08mm N 5160mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0.08mm N 5160mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 5160mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 5160mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 4130mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 4130mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS W 5881.92mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0.08mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+END
+END
+END 

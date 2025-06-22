@@ -1,0 +1,121 @@
+-- K702框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+
+NEW FRMWORK /1KA-ARCH-P-R-K702
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS W 19000mm S 39000mm U 14300mm
+ORI Y is E and Z is U
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 5700mm
+SJUS DBOT
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 200mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 200mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm N 570mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm S 5910mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm S 5910mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm S 6810mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6100mm S 6810mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 6810mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm S 6810mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+END
+END
+END 

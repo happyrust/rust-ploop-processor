@@ -1,0 +1,72 @@
+-- K709框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+
+NEW FRMWORK /1KA-ARCH-P-R-K709
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS W 29810.11mm S 9600.5mm U 14800mm
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 4500mm
+SJUS DBOT
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 300.5mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 300.5mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2600.11mm N 300.5mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2600.11mm N 300.5mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2600.11mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 2600.11mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+END
+END
+END 

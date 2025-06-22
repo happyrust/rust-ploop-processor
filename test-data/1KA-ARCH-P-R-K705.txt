@@ -1,0 +1,109 @@
+-- K705框架PLOOP测试数据
+-- 提取自717.txt，专门用于测试PLOOP处理器
+
+NEW FRMWORK /1KA-ARCH-P-R-K705
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+PTSP unset
+INSC unset
+PDNAME unset
+
+NEW PANEL
+POS E 4150mm S 43900mm U 14300mm
+ORI Y is W and Z is U
+BUIL false
+SHOP false
+GRADE 0
+FIRE 0
+
+NEW PLOOP
+HEIG 5700mm
+SJUS DBOT
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 0mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6240mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6240mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6540mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 6540mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 14660mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 14660mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 15276mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 15276mm N 2120mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 15276mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+POS E 15276mm N 0mm U 0mm
+BUIL false
+SHOP false
+END
+
+NEW PAVERT
+BUIL false
+SHOP false
+END
+
+END
+END
+END 
