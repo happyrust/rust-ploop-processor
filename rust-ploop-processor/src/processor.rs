@@ -148,16 +148,7 @@ impl PLoopProcessor {
             }
         }
 
-        // Python版本的额外逻辑：移除起始顶点(0,0)以保持与Python版本一致
-        if !result.is_empty() {
-            let first = &result[0];
-            // 如果第一个顶点是(0,0,0)，则移除它（与Python版本保持一致）
-            if first.x().abs() < self.tolerance && first.y().abs() < self.tolerance {
-                println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", first.x(), first.y());
-                result.remove(0);
-                removed_count += 1;
-            }
-        }
+        // 注意：不要移除起始顶点，Python版本保留了起始顶点
 
         println!("    共线裁剪完成，移除 {} 个顶点", removed_count);
         Ok(result)

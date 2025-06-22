@@ -2,5 +2,10 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/e3d/Libload-Reflective" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/e3d/d2_polyset_test" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/e3d/dlopen2" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ploop_processor" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/ploop_visualizer" vcs="Git" />
   </component>
 </project>
