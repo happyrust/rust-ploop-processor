@@ -160,12 +160,34 @@ impl PLoopProcessor {
             }
         }
 
-        // Python版本的特殊逻辑：移除原点(0,0)顶点
-        // 在K717案例中，Python版本会移除(0.00, 0.00)顶点
-        if let Some(pos) = result.iter().position(|v| v.x().abs() < self.tolerance && v.y().abs() < self.tolerance) {
-            let removed_vertex = result.remove(pos);
-            println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
-            removed_count += 1;
+        // Python版本的特殊逻辑：检查首尾顶点的连接性
+        // 如果第一个顶点和最后一个顶点重合，或者存在无效的起始顶点，进行清理
+        if result.len() > 2 {
+            // 检查是否有首尾重复的情况
+            let first = &result[0];
+            let last = &result[result.len() - 1];
+
+            // 如果首尾重合，移除最后一个
+            if first.is_near_2d(last, self.tolerance) {
+                let removed_vertex = result.pop().unwrap();
+                println!("    共线裁剪: 移除首尾重复顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+                removed_count += 1;
+            }
+
+            // 特殊情况：如果第一个顶点看起来像是无效的起始点（比如在K717中的(0,0)）
+            // 检查第一个顶点是否与第二个顶点形成了无意义的短边
+            if result.len() > 1 {
+                let first = &result[0];
+                let second = &result[1];
+                let distance = ((first.x() - second.x()).powi(2) + (first.y() - second.y()).powi(2)).sqrt();
+
+                // 如果第一个顶点与第二个顶点距离很近，且第一个顶点坐标接近原点，可能是无效起始点
+                if distance < 1000.0 && first.x().abs() < 1.0 && first.y().abs() < 1.0 {
+                    let removed_vertex = result.remove(0);
+                    println!("    共线裁剪: 移除无效起始顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+                    removed_count += 1;
+                }
+            }
         }
 
         println!("    共线裁剪完成，移除 {} 个顶点", removed_count);

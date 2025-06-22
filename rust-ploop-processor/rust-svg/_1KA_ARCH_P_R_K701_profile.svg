@@ -1,29 +1,31 @@
 <svg width="1000" height="800" viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg">
 <rect x="0" y="0" width="1000" height="800" fill="white" stroke="none"/>
 <text x="500" y="25" text-anchor="middle" font-family="Arial" font-size="16" fill="black">PLOOP Profile: /1KA-ARCH-P-R-K701 (高度: 5700.0mm)</text>
-<path d="M 374.24 681.30 A 1123.52 1123.52 0 0 1 374.24 97.29 L 384.02 64.84 L 379.02 60.00 L 94.54 354.03 L 125.19 383.69 L 119.27 389.82 L 60.00 451.07 L 169.03 556.57 L 358.62 740.00 L 383.37 714.43 L 374.24 681.30" fill="none" stroke="blue" stroke-width="2"/>
+<path d="M 384.02 713.75 L 374.24 681.30 A 1123.52 1123.52 0 0 1 374.24 97.29 L 384.02 64.84 L 379.02 60.00 L 94.54 354.03 L 125.19 383.69 L 119.27 389.82 L 60.00 451.07 L 169.03 556.57 L 358.62 740.00 L 383.37 714.43 L 384.02 713.75" fill="none" stroke="blue" stroke-width="2"/>
+<circle cx="384" cy="714" r="3" fill="red" stroke="white" stroke-width="1"/>
+<text x="392" y="706" font-family="Arial" font-size="10" font-weight="bold" fill="black">0</text>
 <circle cx="374" cy="681" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="382" y="673" font-family="Arial" font-size="10" font-weight="bold" fill="black">0</text>
+<text x="382" y="673" font-family="Arial" font-size="10" font-weight="bold" fill="black">1</text>
 <circle cx="374" cy="97" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="382" y="89" font-family="Arial" font-size="10" font-weight="bold" fill="black">1</text>
+<text x="382" y="89" font-family="Arial" font-size="10" font-weight="bold" fill="black">2</text>
 <circle cx="384" cy="65" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="392" y="57" font-family="Arial" font-size="10" font-weight="bold" fill="black">2</text>
+<text x="392" y="57" font-family="Arial" font-size="10" font-weight="bold" fill="black">3</text>
 <circle cx="379" cy="60" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="387" y="52" font-family="Arial" font-size="10" font-weight="bold" fill="black">3</text>
+<text x="387" y="52" font-family="Arial" font-size="10" font-weight="bold" fill="black">4</text>
 <circle cx="95" cy="354" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="103" y="346" font-family="Arial" font-size="10" font-weight="bold" fill="black">4</text>
+<text x="103" y="346" font-family="Arial" font-size="10" font-weight="bold" fill="black">5</text>
 <circle cx="125" cy="384" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="133" y="376" font-family="Arial" font-size="10" font-weight="bold" fill="black">5</text>
+<text x="133" y="376" font-family="Arial" font-size="10" font-weight="bold" fill="black">6</text>
 <circle cx="119" cy="390" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="127" y="382" font-family="Arial" font-size="10" font-weight="bold" fill="black">6</text>
+<text x="127" y="382" font-family="Arial" font-size="10" font-weight="bold" fill="black">7</text>
 <circle cx="60" cy="451" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="68" y="443" font-family="Arial" font-size="10" font-weight="bold" fill="black">7</text>
+<text x="68" y="443" font-family="Arial" font-size="10" font-weight="bold" fill="black">8</text>
 <circle cx="169" cy="557" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="177" y="549" font-family="Arial" font-size="10" font-weight="bold" fill="black">8</text>
+<text x="177" y="549" font-family="Arial" font-size="10" font-weight="bold" fill="black">9</text>
 <circle cx="359" cy="740" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="367" y="732" font-family="Arial" font-size="10" font-weight="bold" fill="black">9</text>
+<text x="367" y="732" font-family="Arial" font-size="10" font-weight="bold" fill="black">10</text>
 <circle cx="383" cy="714" r="3" fill="red" stroke="white" stroke-width="1"/>
-<text x="391" y="706" font-family="Arial" font-size="10" font-weight="bold" fill="black">10</text>
+<text x="391" y="706" font-family="Arial" font-size="10" font-weight="bold" fill="black">11</text>
 <circle cx="286" cy="389" r="4" fill="none" stroke="orange" stroke-width="2"/>
 <text x="296" y="379" font-family="Arial" font-size="8" fill="orange">R26363</text>
 <line x1="60" y1="740" x2="60" y2="60" stroke="lightgray" stroke-width="1" opacity="0.3"/>
@@ -58,43 +60,46 @@
 <line x1="60" y1="610" x2="940" y2="610" stroke="lightgray" stroke-width="1" opacity="0.3"/>
 <line x1="60" y1="660" x2="940" y2="660" stroke="lightgray" stroke-width="1" opacity="0.3"/>
 <line x1="60" y1="710" x2="940" y2="710" stroke="lightgray" stroke-width="1" opacity="0.3"/>
-<rect x="710" y="618" width="280" height="172" fill="white" stroke="gray" stroke-width="1" opacity="0.95" rx="5"/>
-<text x="850" y="633" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="black">顶点坐标表</text>
-<text x="720" y="648" font-family="Arial" font-size="10" font-weight="bold" fill="gray">序号</text>
-<text x="760" y="648" font-family="Arial" font-size="10" font-weight="bold" fill="gray">X (mm)</text>
-<text x="860" y="648" font-family="Arial" font-size="10" font-weight="bold" fill="gray">Y (mm)</text>
-<line x1="715" y1="651" x2="985" y2="651" stroke="lightgray" stroke-width="1"/>
-<text x="725" y="663" text-anchor="middle" font-family="Arial" font-size="9" fill="black">0</text>
+<rect x="710" y="606" width="280" height="184" fill="white" stroke="gray" stroke-width="1" opacity="0.95" rx="5"/>
+<text x="850" y="621" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="black">顶点坐标表</text>
+<text x="720" y="636" font-family="Arial" font-size="10" font-weight="bold" fill="gray">序号</text>
+<text x="760" y="636" font-family="Arial" font-size="10" font-weight="bold" fill="gray">X (mm)</text>
+<text x="860" y="636" font-family="Arial" font-size="10" font-weight="bold" fill="gray">Y (mm)</text>
+<line x1="715" y1="639" x2="985" y2="639" stroke="lightgray" stroke-width="1"/>
+<text x="725" y="651" text-anchor="middle" font-family="Arial" font-size="9" fill="black">0</text>
+<text x="765" y="651" font-family="Arial" font-size="9" fill="black">0.00</text>
+<text x="865" y="651" font-family="Arial" font-size="9" fill="black">0.00</text>
+<text x="725" y="663" text-anchor="middle" font-family="Arial" font-size="9" fill="black">1</text>
 <text x="765" y="663" font-family="Arial" font-size="9" fill="black">-229.64</text>
 <text x="865" y="663" font-family="Arial" font-size="9" fill="black">761.32</text>
-<text x="725" y="675" text-anchor="middle" font-family="Arial" font-size="9" fill="black">1</text>
+<text x="725" y="675" text-anchor="middle" font-family="Arial" font-size="9" fill="black">2</text>
 <text x="765" y="675" font-family="Arial" font-size="9" fill="black">-229.65</text>
 <text x="865" y="675" font-family="Arial" font-size="9" fill="black">14464.99</text>
-<text x="725" y="687" text-anchor="middle" font-family="Arial" font-size="9" fill="black">2</text>
+<text x="725" y="687" text-anchor="middle" font-family="Arial" font-size="9" fill="black">3</text>
 <text x="765" y="687" font-family="Arial" font-size="9" fill="black">0.00</text>
 <text x="865" y="687" font-family="Arial" font-size="9" fill="black">15226.34</text>
-<text x="725" y="699" text-anchor="middle" font-family="Arial" font-size="9" fill="black">3</text>
+<text x="725" y="699" text-anchor="middle" font-family="Arial" font-size="9" fill="black">4</text>
 <text x="765" y="699" font-family="Arial" font-size="9" fill="black">-117.45</text>
 <text x="865" y="699" font-family="Arial" font-size="9" fill="black">15339.98</text>
-<text x="725" y="711" text-anchor="middle" font-family="Arial" font-size="9" fill="black">4</text>
+<text x="725" y="711" text-anchor="middle" font-family="Arial" font-size="9" fill="black">5</text>
 <text x="765" y="711" font-family="Arial" font-size="9" fill="black">-6792.77</text>
 <text x="865" y="711" font-family="Arial" font-size="9" fill="black">8440.70</text>
-<text x="725" y="723" text-anchor="middle" font-family="Arial" font-size="9" fill="black">5</text>
+<text x="725" y="723" text-anchor="middle" font-family="Arial" font-size="9" fill="black">6</text>
 <text x="765" y="723" font-family="Arial" font-size="9" fill="black">-6073.38</text>
 <text x="865" y="723" font-family="Arial" font-size="9" fill="black">7744.65</text>
-<text x="725" y="735" text-anchor="middle" font-family="Arial" font-size="9" fill="black">6</text>
+<text x="725" y="735" text-anchor="middle" font-family="Arial" font-size="9" fill="black">7</text>
 <text x="765" y="735" font-family="Arial" font-size="9" fill="black">-6212.45</text>
 <text x="865" y="735" font-family="Arial" font-size="9" fill="black">7600.92</text>
-<text x="725" y="747" text-anchor="middle" font-family="Arial" font-size="9" fill="black">7</text>
+<text x="725" y="747" text-anchor="middle" font-family="Arial" font-size="9" fill="black">8</text>
 <text x="765" y="747" font-family="Arial" font-size="9" fill="black">-7603.14</text>
 <text x="865" y="747" font-family="Arial" font-size="9" fill="black">6163.57</text>
-<text x="725" y="759" text-anchor="middle" font-family="Arial" font-size="9" fill="black">8</text>
+<text x="725" y="759" text-anchor="middle" font-family="Arial" font-size="9" fill="black">9</text>
 <text x="765" y="759" font-family="Arial" font-size="9" fill="black">-5044.66</text>
 <text x="865" y="759" font-family="Arial" font-size="9" fill="black">3688.14</text>
-<text x="725" y="771" text-anchor="middle" font-family="Arial" font-size="9" fill="black">9</text>
+<text x="725" y="771" text-anchor="middle" font-family="Arial" font-size="9" fill="black">10</text>
 <text x="765" y="771" font-family="Arial" font-size="9" fill="black">-596.06</text>
 <text x="865" y="771" font-family="Arial" font-size="9" fill="black">-616.06</text>
-<text x="725" y="783" text-anchor="middle" font-family="Arial" font-size="9" fill="black">10</text>
+<text x="725" y="783" text-anchor="middle" font-family="Arial" font-size="9" fill="black">11</text>
 <text x="765" y="783" font-family="Arial" font-size="9" fill="black">-15.44</text>
 <text x="865" y="783" font-family="Arial" font-size="9" fill="black">-15.96</text>
 </svg>

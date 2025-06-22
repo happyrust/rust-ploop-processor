@@ -1086,7 +1086,7 @@ class PLoopProcessor:
                     svg_lines.append(f'<rect x="{text_x-12:.1f}" y="{text_y-6:.1f}" width="24" height="10" fill="white" stroke="#00AA00" stroke-width="0.3" opacity="0.85" rx="1"/>')
                     svg_lines.append(f'<text x="{text_x:.1f}" y="{text_y:.1f}" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#00AA00">{label_text}</text>')
 
-def main():
+def main(target_case=None):
     """主函数"""
     processor = PLoopProcessor()
 
@@ -1111,29 +1111,35 @@ def main():
         print("警告: 没有找到任何有效的PLOOP数据")
         return
 
-    # 查找K717
-    k717_ploop = None
+    # 查找指定的案例
+    if target_case is None:
+        target_case = "K718"  # 默认案例
+
+    target_ploop = None
     for ploop in ploops:
-        if 'K717' in ploop.name:
-            k717_ploop = ploop
+        if target_case in ploop.name:
+            target_ploop = ploop
             break
 
-    if k717_ploop is None:
-        print("错误: 没有找到K717 PLOOP")
+    if target_ploop is None:
+        print(f"错误: 没有找到 {target_case} PLOOP")
+        print("可用的案例:")
+        for ploop in ploops:
+            print(f"  - {ploop.name}")
         return
 
-    print(f"\n找到K717: {k717_ploop}")
+    print(f"\n找到{target_case}: {target_ploop}")
     print("="*80)
 
-    # 处理K717
-    processed_vertices = processor.process_ploop(k717_ploop)
+    # 处理指定案例
+    processed_vertices = processor.process_ploop(target_ploop)
 
     # 检查FRADIUS信息是否正确保留
     fradius_count = sum(1 for v in processed_vertices if v.fradius)
     print(f"处理完成: {len(processed_vertices)} 个顶点，其中 {fradius_count} 个圆弧顶点")
 
     # 生成详细报告
-    report = processor.generate_profile_report(k717_ploop, processed_vertices)
+    report = processor.generate_profile_report(target_ploop, processed_vertices)
     print(report)
 
     # 生成SVG
@@ -1151,21 +1157,35 @@ def main():
     svg_dir = os.path.join(project_root, "python-svg")
     os.makedirs(svg_dir, exist_ok=True)
 
-    svg_filename = os.path.join(svg_dir, "k717_profile_with_arcs.svg")
-    processor.generate_svg_with_arcs(k717_ploop, processed_vertices, svg_filename)
+    # 动态生成文件名
+    case_name = target_case.lower()
+    svg_filename = os.path.join(svg_dir, f"{case_name}_profile_with_arcs.svg")
+    processor.generate_svg_with_arcs(target_ploop, processed_vertices, svg_filename)
 
-    print(f"\nK717分析完成！")
-    print(f"- 原始顶点数: {len(k717_ploop.vertices)}")
+    print(f"\n{target_case}分析完成！")
+    print(f"- 原始顶点数: {len(target_ploop.vertices)}")
     print(f"- 处理后顶点数: {len(processed_vertices)}")
     print(f"- FRADIUS数量: {sum(1 for v in processed_vertices if v.fradius)}")
     print(f"- SVG文件: {svg_filename}")
 
     # 显示FRADIUS详情
-    fradius_vertices = [v for v in k717_ploop.vertices if v.fradius]
+    fradius_vertices = [v for v in target_ploop.vertices if v.fradius]
     if fradius_vertices:
         print(f"\nFRADIUS详情:")
         for i, v in enumerate(fradius_vertices):
             print(f"  {i+1}. 位置: ({v.x:.2f}, {v.y:.2f}) - 半径: {v.fradius:.2f}mm")
 
 if __name__ == "__main__":
-    main() 
+    import sys
+
+    # 检查命令行参数
+    if len(sys.argv) > 1:
+        target_case = sys.argv[1].upper()
+        if not target_case.startswith('K'):
+            target_case = 'K' + target_case
+        main(target_case)
+    else:
+        print("用法: python ploop_processor_fixed.py <案例编号>")
+        print("例如: python ploop_processor_fixed.py K718")
+        print("     python ploop_processor_fixed.py 718")
+        sys.exit(1)
