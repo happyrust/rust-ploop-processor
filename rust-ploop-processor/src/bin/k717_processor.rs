@@ -77,23 +77,9 @@ fn main() -> Result<()> {
         }
     }
     
-    // 生成JSON数据（可选）
+    // 生成JSON数据供3D查看器使用
     let json_filename = "rust-svg/k717_data.json";
-    let json_data = serde_json::json!({
-        "ploop": {
-            "name": k717_ploop.name,
-            "height": k717_ploop.height,
-            "original_vertices": k717_ploop.vertices,
-            "processed_vertices": processed_vertices,
-            "fradius_count": fradius_count,
-            "bounding_box": k717_ploop.bounding_box()
-        }
-    });
-    
-    fs::write(json_filename, serde_json::to_string_pretty(&json_data)?)
-        .map_err(|e| PLoopError::IoError(e))?;
-    
-    println!("- JSON数据: {}", json_filename);
+    JsonExporter::export_ploop(&k717_ploop, &processed_vertices, json_filename)?;
     
     Ok(())
 }

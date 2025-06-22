@@ -31,6 +31,7 @@ pub mod fradius;
 pub mod svg_generator_simple;
 pub mod error;
 pub mod parser;
+pub mod json_exporter;
 
 pub use vertex::*;
 pub use ploop::*;
@@ -39,6 +40,7 @@ pub use fradius::*;
 pub use svg_generator_simple::*;
 pub use error::*;
 pub use parser::*;
+pub use json_exporter::*;
 
 /// 默认容差值（毫米）
 pub const DEFAULT_TOLERANCE: f64 = 0.001;

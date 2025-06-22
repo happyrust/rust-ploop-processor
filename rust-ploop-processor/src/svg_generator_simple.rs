@@ -262,9 +262,11 @@ impl SimpleSvgGenerator {
                         if let Some(arc_info) = self.fradius_processor.calculate_fillet_arc_info(
                             orig_prev, original_fradius_vertex, orig_next)? {
 
-                            // 画圆弧到当前顶点
-                            let end_x = transform_x(current.x());
-                            let end_y = transform_y(current.y());
+                            // 圆弧应该连接到切点，而不是下一个顶点
+                            // 使用圆弧信息中的终点切点坐标
+                            let end_x = transform_x(arc_info.end_point.x);
+                            let end_y = transform_y(arc_info.end_point.y);
+                            // 使用原始毫米单位，不做转换
                             let radius_scaled = arc_info.radius * scale_factor;
 
                             // 使用与Python版本相同的sweep_flag计算逻辑
@@ -278,6 +280,11 @@ impl SimpleSvgGenerator {
 
                             println!("    SVG圆弧命令: A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
                                 radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y);
+
+                            // 从圆弧终点切点连接到下一个顶点
+                            let next_x = transform_x(current.x());
+                            let next_y = transform_y(current.y());
+                            path_commands.push(format!("L {:.2} {:.2}", next_x, next_y));
                         } else {
                             // 圆弧计算失败，画直线
                             let x = transform_x(current.x());

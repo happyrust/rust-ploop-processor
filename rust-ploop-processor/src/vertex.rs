@@ -71,6 +71,11 @@ impl Vertex {
         self.fradius.unwrap_or(0.0)
     }
 
+    /// 设置FRADIUS值
+    pub fn set_fradius(&mut self, radius: f64) {
+        self.fradius = Some(radius);
+    }
+
     /// 计算到另一个顶点的距离
     pub fn distance_to(&self, other: &Vertex) -> f64 {
         self.position.distance(other.position)

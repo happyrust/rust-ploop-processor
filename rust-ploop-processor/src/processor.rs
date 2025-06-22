@@ -69,11 +69,11 @@ impl PLoopProcessor {
         Ok(aveva_processed)
     }
     
-    /// 处理FRADIUS顶点
+    /// 处理FRADIUS顶点 - 正确处理圆弧切点
     fn process_fradius_vertices(&self, ploop: &PLoop) -> Result<Vec<Vertex>> {
         let mut processed_vertices = Vec::new();
         let mut vertices = ploop.vertices.clone();
-        
+
         // 确保闭合
         if !vertices.is_empty() {
             let first = vertices[0].clone();
@@ -82,30 +82,51 @@ impl PLoopProcessor {
                 vertices.push(first);
             }
         }
-        
+
         let n = vertices.len();
         if n < 3 {
             return Ok(vertices);
         }
-        
+
+        println!("🔧 处理FRADIUS顶点，生成正确的切点");
+
         for i in 0..n - 1 {  // 跳过最后一个重复点
             let current = &vertices[i];
             let prev_vertex = if i > 0 { &vertices[i - 1] } else { &vertices[n - 2] };
             let next_vertex = &vertices[i + 1];
-            
-            // 处理FRADIUS
-            let arc_vertices = self.fradius_processor.process_fradius_vertex(
-                prev_vertex, current, next_vertex
-            )?;
-            
-            if current.has_fradius() && arc_vertices.len() == 2 {
-                println!("    圆弧处理: 原始顶点{} FRADIUS:{:.2} → 起点{} FRADIUS:{:.2}",
-                    current, current.get_fradius(), arc_vertices[0], arc_vertices[0].get_fradius());
+
+            if current.has_fradius() {
+                println!("    处理FRADIUS顶点[{}]: ({:.2}, {:.2}) FRADIUS: {:.1}mm",
+                    i, current.x(), current.y(), current.get_fradius());
+
+                // 处理FRADIUS，生成切点
+                let arc_vertices = self.fradius_processor.process_fradius_vertex(
+                    prev_vertex, current, next_vertex
+                )?;
+
+                if arc_vertices.len() == 2 {
+                    println!("      生成切点: 起点({:.2}, {:.2}) → 终点({:.2}, {:.2})",
+                        arc_vertices[0].x(), arc_vertices[0].y(),
+                        arc_vertices[1].x(), arc_vertices[1].y());
+
+                    // 添加起始切点（保留FRADIUS信息用于SVG生成）
+                    let mut start_tangent = arc_vertices[0].clone();
+                    start_tangent.set_fradius(current.get_fradius());
+                    processed_vertices.push(start_tangent);
+
+                    // 添加结束切点
+                    processed_vertices.push(arc_vertices[1].clone());
+                } else {
+                    // FRADIUS处理失败，使用原始顶点
+                    processed_vertices.push(current.clone());
+                }
+            } else {
+                // 非FRADIUS顶点，直接添加
+                processed_vertices.push(current.clone());
             }
-            
-            processed_vertices.extend(arc_vertices);
         }
-        
+
+        println!("    FRADIUS处理完成: {} → {} 个顶点", n - 1, processed_vertices.len());
         Ok(processed_vertices)
     }
     
