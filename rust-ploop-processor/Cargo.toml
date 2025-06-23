@@ -16,6 +16,18 @@ glam = { version = "0.29", features = ["serde"] }
 name = "k717_processor"
 path = "src/bin/k717_processor.rs"
 
+[[bin]]
+name = "all_cases_processor"
+path = "src/bin/all_cases_processor.rs"
+
+[[bin]]
+name = "generate_3d_models"
+path = "src/bin/generate_3d_models.rs"
+
+[[bin]]
+name = "test_k709"
+path = "src/bin/test_k709.rs"
+
 [lib]
 name = "rust_ploop_processor"
 path = "src/lib.rs"

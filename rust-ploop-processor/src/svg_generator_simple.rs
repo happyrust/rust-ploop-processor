@@ -308,9 +308,22 @@ impl SimpleSvgGenerator {
             i += 1;
         }
         
-        // 不使用Z命令闭合，因为我们已经手动添加了闭合顶点
-        // 路径会自然地从最后一个顶点连接到起始顶点
-        
+        // 检查是否需要闭合路径
+        // 如果最后一个顶点不是起始顶点，则添加闭合线段
+        if path_vertices.len() > 3 {
+            let first = &path_vertices[0];
+            let last = &path_vertices[path_vertices.len() - 1];
+            let distance = ((first.x() - last.x()).powi(2) + (first.y() - last.y()).powi(2)).sqrt();
+
+            if distance < 1.0 {
+                // 如果最后一个顶点就是起始顶点，使用Z命令闭合
+                path_commands.push("Z".to_string());
+                println!("    使用Z命令闭合路径");
+            } else {
+                println!("    路径已经通过顶点自然闭合");
+            }
+        }
+
         Ok(path_commands.join(" "))
     }
     

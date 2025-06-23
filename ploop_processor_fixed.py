@@ -1086,8 +1086,122 @@ class PLoopProcessor:
                     svg_lines.append(f'<rect x="{text_x-12:.1f}" y="{text_y-6:.1f}" width="24" height="10" fill="white" stroke="#00AA00" stroke-width="0.3" opacity="0.85" rx="1"/>')
                     svg_lines.append(f'<text x="{text_x:.1f}" y="{text_y:.1f}" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="#00AA00">{label_text}</text>')
 
+def process_single_file(processor, file_path, output_dir):
+    """处理单个文件"""
+    import os
+
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        print(f"读取文件: {file_path}")
+    except Exception as e:
+        print(f"读取文件 {file_path} 时出错: {e}")
+        return None
+
+    # 解析PLOOP数据
+    ploops = processor.parse_file(content)
+
+    if len(ploops) == 0:
+        print(f"  警告: {file_path} 中没有找到任何有效的PLOOP数据")
+        return None
+
+    # 处理每个PLOOP
+    results = []
+    for ploop in ploops:
+        print(f"  处理PLOOP: {ploop.name}")
+
+        # 处理顶点
+        processed_vertices = processor.process_ploop(ploop)
+
+        # 检查FRADIUS信息
+        fradius_count = sum(1 for v in processed_vertices if v.fradius)
+        print(f"    顶点: {len(ploop.vertices)} → {len(processed_vertices)}, FRADIUS: {fradius_count}")
+
+        # 生成SVG文件名
+        case_name = ploop.name.replace('/', '_').replace('-', '_').lower()
+        svg_filename = os.path.join(output_dir, f"{case_name}_profile.svg")
+
+        # 生成SVG
+        processor.generate_svg_with_arcs(ploop, processed_vertices, svg_filename)
+
+        results.append({
+            'ploop': ploop,
+            'processed_vertices': processed_vertices,
+            'svg_file': svg_filename,
+            'fradius_count': fradius_count
+        })
+
+    return results
+
+def batch_process_test_data():
+    """批量处理test-data目录中的所有文件"""
+    import os
+    import glob
+
+    processor = PLoopProcessor()
+
+    # 确定目录路径
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    test_data_dir = os.path.join(current_dir, "test-data")
+    output_dir = os.path.join(current_dir, "python-svg")
+
+    # 确保输出目录存在
+    os.makedirs(output_dir, exist_ok=True)
+
+    # 查找所有.txt文件
+    pattern = os.path.join(test_data_dir, "*.txt")
+    txt_files = glob.glob(pattern)
+
+    if not txt_files:
+        print(f"在 {test_data_dir} 中没有找到任何.txt文件")
+        return
+
+    print(f"找到 {len(txt_files)} 个数据文件")
+    print("="*80)
+
+    all_results = []
+
+    # 处理每个文件
+    for file_path in sorted(txt_files):
+        filename = os.path.basename(file_path)
+        print(f"\n处理文件: {filename}")
+        print("-" * 60)
+
+        results = process_single_file(processor, file_path, output_dir)
+        if results:
+            all_results.extend(results)
+
+    # 生成汇总报告
+    print("\n" + "="*80)
+    print("批量处理完成汇总")
+    print("="*80)
+    print(f"总共处理文件: {len(txt_files)}")
+    print(f"总共生成PLOOP: {len(all_results)}")
+
+    # 统计信息
+    total_original_vertices = sum(len(r['ploop'].vertices) for r in all_results)
+    total_processed_vertices = sum(len(r['processed_vertices']) for r in all_results)
+    total_fradius = sum(r['fradius_count'] for r in all_results)
+
+    print(f"总顶点数: {total_original_vertices} → {total_processed_vertices}")
+    print(f"总FRADIUS数: {total_fradius}")
+
+    # 详细列表
+    print(f"\n生成的SVG文件:")
+    for i, result in enumerate(all_results, 1):
+        ploop = result['ploop']
+        svg_file = os.path.basename(result['svg_file'])
+        print(f"  {i:2d}. {svg_file} - {ploop.name} (高度: {ploop.height}mm)")
+
+    print(f"\n所有SVG文件已保存到: {output_dir}")
+
 def main(target_case=None):
-    """主函数"""
+    """主函数 - 兼容原有接口"""
+    if target_case is None:
+        # 如果没有指定案例，执行批量处理
+        batch_process_test_data()
+        return
+
     processor = PLoopProcessor()
 
     # 读取文件
@@ -1112,9 +1226,6 @@ def main(target_case=None):
         return
 
     # 查找指定的案例
-    if target_case is None:
-        target_case = "K718"  # 默认案例
-
     target_ploop = None
     for ploop in ploops:
         if target_case in ploop.name:
@@ -1185,7 +1296,8 @@ if __name__ == "__main__":
             target_case = 'K' + target_case
         main(target_case)
     else:
-        print("用法: python ploop_processor_fixed.py <案例编号>")
+        print("开始批量处理test-data目录中的所有数据文件...")
+        print("如需处理特定案例，请使用: python ploop_processor_fixed.py <案例编号>")
         print("例如: python ploop_processor_fixed.py K718")
-        print("     python ploop_processor_fixed.py 718")
-        sys.exit(1)
+        print("")
+        main()  # 执行批量处理

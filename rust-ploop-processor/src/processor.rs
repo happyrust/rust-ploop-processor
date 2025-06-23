@@ -169,7 +169,7 @@ impl PLoopProcessor {
         let mut result = Vec::new();
         let mut removed_count = 0;
 
-        for (i, vertex) in vertices.iter().enumerate() {
+        for (_i, vertex) in vertices.iter().enumerate() {
             // 检查是否与已有顶点重复
             let is_duplicate = result.iter().any(|v: &Vertex| v.is_near_2d(vertex, self.dedup_tolerance));
 
@@ -195,18 +195,27 @@ impl PLoopProcessor {
                 removed_count += 1;
             }
 
-            // 特殊情况：如果第一个顶点看起来像是无效的起始点（比如在K717中的(0,0)）
-            // 检查第一个顶点是否与第二个顶点形成了无意义的短边
-            if result.len() > 1 {
-                let first = &result[0];
-                let second = &result[1];
-                let distance = ((first.x() - second.x()).powi(2) + (first.y() - second.y()).powi(2)).sqrt();
+            // 使用与Python版本相同的三点共线检测逻辑
+            // 检查每个顶点是否与前后顶点共线，如果共线则移除
+            let mut i = 0;
+            while i < result.len() {
+                let n = result.len();
+                if n < 3 {
+                    break;
+                }
 
-                // 如果第一个顶点与第二个顶点距离很近，且第一个顶点坐标接近原点，可能是无效起始点
-                if distance < 1000.0 && first.x().abs() < 1.0 && first.y().abs() < 1.0 {
-                    let removed_vertex = result.remove(0);
-                    println!("    共线裁剪: 移除无效起始顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+                let current = &result[i];
+                let prev_vertex = if i > 0 { &result[i - 1] } else { &result[n - 1] };
+                let next_vertex = if i < n - 1 { &result[i + 1] } else { &result[0] };
+
+                // 使用严格的共线检测
+                if self.is_collinear_strict(prev_vertex, current, next_vertex) {
+                    let removed_vertex = result.remove(i);
+                    println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
                     removed_count += 1;
+                    // 不增加i，因为移除了一个元素
+                } else {
+                    i += 1;
                 }
             }
         }
@@ -266,6 +275,34 @@ impl PLoopProcessor {
         // 使用叉积检查共线性
         let cross_product = v1.cross(v2).abs();
         cross_product < self.collinear_tolerance
+    }
+
+    /// 严格的共线检测，用于裁剪 - 与Python版本保持一致
+    fn is_collinear_strict(&self, p1: &Vertex, p2: &Vertex, p3: &Vertex) -> bool {
+        // 计算向量
+        let v1_x = p2.x() - p1.x();
+        let v1_y = p2.y() - p1.y();
+        let v2_x = p3.x() - p2.x();
+        let v2_y = p3.y() - p2.y();
+
+        // 计算叉积
+        let cross_product = v1_x * v2_y - v1_y * v2_x;
+
+        // 计算向量长度
+        let len1 = (v1_x * v1_x + v1_y * v1_y).sqrt();
+        let len2 = (v2_x * v2_x + v2_y * v2_y).sqrt();
+
+        // 如果任一边长度为0，不认为共线（避免删除重要顶点）
+        let tolerance = 1.0; // 与Python版本保持一致
+        if len1 < tolerance || len2 < tolerance {
+            return false;
+        }
+
+        // 使用更严格的容差进行共线检测
+        let relative_area = cross_product.abs() / (len1 * len2);
+        let strict_tolerance = 0.001; // 0.1% 的角度容差，与Python版本一致
+
+        relative_area < strict_tolerance
     }
     
     /// 生成处理报告
