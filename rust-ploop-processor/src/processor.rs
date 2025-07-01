@@ -1,4 +1,4 @@
-use crate::{vertex::*, ploop::*, fradius::*, error::*, parser::*, DEDUP_TOLERANCE, COLLINEAR_TOLERANCE};
+use crate::{vertex::*, ploop::*, fradius::*, error::*, parser::*, DEDUP_TOLERANCE, COLLINEAR_TOLERANCE, debug_println};
 use glam::DVec2;
 
 /// DVec2的扩展trait，添加cross方法
@@ -56,15 +56,15 @@ impl PLoopProcessor {
             return Ok(ploop.vertices.clone());
         }
         
-        println!("开始处理PLOOP: {}", ploop.name);
-        
+        debug_println!("开始处理PLOOP: {}", ploop.name);
+
         // 第一步：处理FRADIUS顶点
         let fradius_processed = self.process_fradius_vertices(ploop)?;
-        println!("  FRADIUS处理完成: {} → {} 个顶点", ploop.vertices.len(), fradius_processed.len());
-        
+        debug_println!("  FRADIUS处理完成: {} → {} 个顶点", ploop.vertices.len(), fradius_processed.len());
+
         // 第二步：AVEVA风格共线处理
         let aveva_processed = self.aveva_collinear_processing(&fradius_processed)?;
-        println!("  AVEVA共线处理完成: {} → {} 个顶点", fradius_processed.len(), aveva_processed.len());
+        debug_println!("  AVEVA共线处理完成: {} → {} 个顶点", fradius_processed.len(), aveva_processed.len());
         
         Ok(aveva_processed)
     }
@@ -88,7 +88,7 @@ impl PLoopProcessor {
             return Ok(vertices);
         }
 
-        println!("🔧 处理FRADIUS顶点，生成正确的切点");
+        debug_println!("🔧 处理FRADIUS顶点，生成正确的切点");
 
         for i in 0..n - 1 {  // 跳过最后一个重复点
             let current = &vertices[i];
@@ -96,7 +96,7 @@ impl PLoopProcessor {
             let next_vertex = &vertices[i + 1];
 
             if current.has_fradius() {
-                println!("    处理FRADIUS顶点[{}]: ({:.2}, {:.2}) FRADIUS: {:.1}mm",
+                debug_println!("    处理FRADIUS顶点[{}]: ({:.2}, {:.2}) FRADIUS: {:.1}mm",
                     i, current.x(), current.y(), current.get_fradius());
 
                 // 处理FRADIUS，生成切点
@@ -105,7 +105,7 @@ impl PLoopProcessor {
                 )?;
 
                 if arc_vertices.len() == 2 {
-                    println!("      生成切点: 起点({:.2}, {:.2}) → 终点({:.2}, {:.2})",
+                    debug_println!("      生成切点: 起点({:.2}, {:.2}) → 终点({:.2}, {:.2})",
                         arc_vertices[0].x(), arc_vertices[0].y(),
                         arc_vertices[1].x(), arc_vertices[1].y());
 
@@ -126,37 +126,37 @@ impl PLoopProcessor {
             }
         }
 
-        println!("    FRADIUS处理完成: {} → {} 个顶点", n - 1, processed_vertices.len());
+        debug_println!("    FRADIUS处理完成: {} → {} 个顶点", n - 1, processed_vertices.len());
         Ok(processed_vertices)
     }
     
     /// AVEVA风格共线处理
     fn aveva_collinear_processing(&self, vertices: &[Vertex]) -> Result<Vec<Vertex>> {
-        println!("  开始AVEVA风格共线处理...");
-        
+        debug_println!("  开始AVEVA风格共线处理...");
+
         // 步骤1: 共线顶点裁剪
         let step1_result = self.collinear_trimming(vertices)?;
-        println!("    步骤1: 共线顶点裁剪 (输入: {} 个顶点)", vertices.len());
-        
+        debug_println!("    步骤1: 共线顶点裁剪 (输入: {} 个顶点)", vertices.len());
+
         // 步骤2: 共线顶点合并
         let step2_result = self.collinear_merging(&step1_result)?;
-        println!("    步骤2: 共线顶点合并 (输入: {} 个顶点)", step1_result.len());
-        
+        debug_println!("    步骤2: 共线顶点合并 (输入: {} 个顶点)", step1_result.len());
+
         // 步骤3: 直线连接优化
         let step3_result = self.line_connection_optimization(&step2_result)?;
-        println!("    步骤3: 直线连接优化 (输入: {} 个顶点)", step2_result.len());
-        
-        println!("  AVEVA共线处理完成: {} → {} 个顶点 (移除 {} 个)",
+        debug_println!("    步骤3: 直线连接优化 (输入: {} 个顶点)", step2_result.len());
+
+        debug_println!("  AVEVA共线处理完成: {} → {} 个顶点 (移除 {} 个)",
             vertices.len(), step3_result.len(), vertices.len() - step3_result.len());
 
         // 输出最终顶点列表进行调试
-        println!("\n最终Profile顶点坐标:");
+        debug_println!("\n最终Profile顶点坐标:");
         for (i, vertex) in step3_result.iter().enumerate() {
             if vertex.has_fradius() {
-                println!("  [{:2}] ({:.2}, {:.2}, {:.2}, FRAD:{:.2})",
+                debug_println!("  [{:2}] ({:.2}, {:.2}, {:.2}, FRAD:{:.2})",
                     i, vertex.x(), vertex.y(), vertex.z(), vertex.get_fradius());
             } else {
-                println!("  [{:2}] ({:.2}, {:.2}, {:.2})",
+                debug_println!("  [{:2}] ({:.2}, {:.2}, {:.2})",
                     i, vertex.x(), vertex.y(), vertex.z());
             }
         }
@@ -174,7 +174,7 @@ impl PLoopProcessor {
             let is_duplicate = result.iter().any(|v: &Vertex| v.is_near_2d(vertex, self.dedup_tolerance));
 
             if is_duplicate {
-                println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", vertex.x(), vertex.y());
+                debug_println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", vertex.x(), vertex.y());
                 removed_count += 1;
             } else {
                 result.push(vertex.clone());
@@ -191,7 +191,7 @@ impl PLoopProcessor {
             // 如果首尾重合，移除最后一个
             if first.is_near_2d(last, self.tolerance) {
                 let removed_vertex = result.pop().unwrap();
-                println!("    共线裁剪: 移除首尾重复顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+                debug_println!("    共线裁剪: 移除首尾重复顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
                 removed_count += 1;
             }
 
@@ -211,7 +211,7 @@ impl PLoopProcessor {
                 // 使用严格的共线检测
                 if self.is_collinear_strict(prev_vertex, current, next_vertex) {
                     let removed_vertex = result.remove(i);
-                    println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
+                    debug_println!("    共线裁剪: 移除顶点 ({:.2}, {:.2})", removed_vertex.x(), removed_vertex.y());
                     removed_count += 1;
                     // 不增加i，因为移除了一个元素
                 } else {
@@ -220,14 +220,14 @@ impl PLoopProcessor {
             }
         }
 
-        println!("    共线裁剪完成，移除 {} 个顶点", removed_count);
+        debug_println!("    共线裁剪完成，移除 {} 个顶点", removed_count);
         Ok(result)
     }
     
     /// 共线顶点合并
     fn collinear_merging(&self, vertices: &[Vertex]) -> Result<Vec<Vertex>> {
         if vertices.len() < 3 {
-            println!("    共线合并完成，合并 0 个顶点");
+            debug_println!("    共线合并完成，合并 0 个顶点");
             return Ok(vertices.to_vec());
         }
         
@@ -255,7 +255,7 @@ impl PLoopProcessor {
             i += 1;
         }
         
-        println!("    共线合并完成，合并 {} 个顶点", merged_count);
+        debug_println!("    共线合并完成，合并 {} 个顶点", merged_count);
         Ok(result)
     }
     
@@ -263,7 +263,7 @@ impl PLoopProcessor {
     fn line_connection_optimization(&self, vertices: &[Vertex]) -> Result<Vec<Vertex>> {
         // 这里可以添加更多的优化逻辑
         // 目前只是简单返回输入
-        println!("    直线连接完成，优化 0 个顶点");
+        debug_println!("    直线连接完成，优化 0 个顶点");
         Ok(vertices.to_vec())
     }
     

@@ -1,4 +1,4 @@
-use crate::{PLoop, Vertex, Result};
+use crate::{PLoop, Vertex, Result, debug_println};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -78,11 +78,11 @@ impl JsonExporter {
         let plot_data = PlotData::from_ploop(ploop, processed_vertices);
         plot_data.save_to_file(output_path)?;
         
-        println!("JSON数据已保存到: {}", output_path);
-        println!("- 案例名称: {}", plot_data.name);
-        println!("- 拉伸高度: {:.1}mm", plot_data.height);
-        println!("- 顶点数量: {}", plot_data.vertices.len());
-        println!("- FRADIUS数量: {}", plot_data.fradius_count);
+        debug_println!("JSON数据已保存到: {}", output_path);
+        debug_println!("- 案例名称: {}", plot_data.name);
+        debug_println!("- 拉伸高度: {:.1}mm", plot_data.height);
+        debug_println!("- 顶点数量: {}", plot_data.vertices.len());
+        debug_println!("- FRADIUS数量: {}", plot_data.fradius_count);
         
         Ok(())
     }

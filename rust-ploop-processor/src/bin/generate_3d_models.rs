@@ -2,8 +2,8 @@ use rust_ploop_processor::*;
 use std::fs;
 
 fn main() -> Result<()> {
-    println!("🚀 PLOOP 3D模型批量生成器");
-    println!("===============================================================================");
+    debug_println!("🚀 PLOOP 3D模型批量生成器");
+    debug_println!("===============================================================================");
 
     // 读取文件
     let content = fs::read_to_string("../717.txt")
@@ -13,7 +13,7 @@ fn main() -> Result<()> {
     let parser = PLoopParser::new(1.0);
     let ploops = parser.parse_file(&content)?;
 
-    println!("解析完成，发现 {} 个PLOOP", ploops.len());
+    debug_println!("解析完成，发现 {} 个PLOOP", ploops.len());
 
     // 创建处理器
     let processor = PLoopProcessor::new();
@@ -31,9 +31,9 @@ fn main() -> Result<()> {
             .cloned();
 
         if let Some(ploop) = target_ploop {
-            println!("\n🔧 处理案例: {}", ploop.name);
-            println!("- 原始顶点数: {}", ploop.vertices.len());
-            println!("- 拉伸高度: {:.1}mm", ploop.height);
+            debug_println!("\n🔧 处理案例: {}", ploop.name);
+            debug_println!("- 原始顶点数: {}", ploop.vertices.len());
+            debug_println!("- 拉伸高度: {:.1}mm", ploop.height);
 
             // 处理PLOOP
             let processed_vertices = processor.process_ploop(&ploop)?;
@@ -41,8 +41,8 @@ fn main() -> Result<()> {
                 .filter(|v| v.has_fradius())
                 .count();
 
-            println!("- 处理后顶点数: {}", processed_vertices.len());
-            println!("- FRADIUS数量: {}", fradius_count);
+            debug_println!("- 处理后顶点数: {}", processed_vertices.len());
+            debug_println!("- FRADIUS数量: {}", fradius_count);
 
             // 生成JSON数据
             let case_id = case_name.to_lowercase();
@@ -53,17 +53,17 @@ fn main() -> Result<()> {
             let svg_filename = format!("rust-svg/{}_profile_with_arcs.svg", case_id);
             let svg_generator = SimpleSvgGenerator::new();
             svg_generator.generate_svg_with_arcs(&ploop, &processed_vertices, &svg_filename)?;
-            println!("- SVG文件: {}", svg_filename);
+            debug_println!("- SVG文件: {}", svg_filename);
 
-            println!("✅ {} 处理完成", case_name);
+            debug_println!("✅ {} 处理完成", case_name);
         } else {
-            println!("⚠️  未找到案例: {}", case_name);
+            debug_println!("⚠️  未找到案例: {}", case_name);
         }
     }
 
-    println!("\n🎉 所有案例处理完成！");
-    println!("现在可以运行3D模型生成器:");
-    println!("cd ploop-3d-viewer && cargo run --release");
+    debug_println!("\n🎉 所有案例处理完成！");
+    debug_println!("现在可以运行3D模型生成器:");
+    debug_println!("cd ploop-3d-viewer && cargo run --release");
 
     Ok(())
 }

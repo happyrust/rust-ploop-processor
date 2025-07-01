@@ -1,4 +1,4 @@
-use crate::{vertex::*, error::*};
+use crate::{vertex::*, error::*, debug_println};
 use glam::DVec2;
 use std::f64::consts::PI;
 
@@ -77,7 +77,7 @@ impl FradiusProcessor {
         // 计算切点距离
         let mut tangent_distance = radius / half_angle.tan();
 
-        println!("    圆弧计算: 半径={:.2}mm, 原始切点距离={:.2}mm, 边长1={:.2}mm, 边长2={:.2}mm",
+        debug_println!("    圆弧计算: 半径={:.2}mm, 原始切点距离={:.2}mm, 边长1={:.2}mm, 边长2={:.2}mm",
             radius, tangent_distance, len1, len2);
 
         // 限制切点距离，防止超出边长（与Python版本保持一致）
@@ -87,7 +87,7 @@ impl FradiusProcessor {
         tangent_distance = tangent_distance.min(max_dist1).min(max_dist2);
 
         if tangent_distance != original_distance {
-            println!("    切点距离限制: {:.2} → {:.2} (边长限制: {:.2}, {:.2})",
+            debug_println!("    切点距离限制: {:.2} → {:.2} (边长限制: {:.2}, {:.2})",
                 original_distance, tangent_distance, max_dist1, max_dist2);
         }
         
@@ -122,7 +122,7 @@ impl FradiusProcessor {
 
         let mut angle_diff = angle2 - angle1;
 
-        println!("    角度计算: angle1={:.4}, angle2={:.4}, 原始angle_diff={:.4}",
+        debug_println!("    角度计算: angle1={:.4}, angle2={:.4}, 原始angle_diff={:.4}",
             angle1, angle2, angle_diff);
 
         // 标准化角度差
@@ -134,7 +134,7 @@ impl FradiusProcessor {
             }
         }
 
-        println!("    标准化后: angle_diff={:.4}, sweep_flag={}",
+        debug_println!("    标准化后: angle_diff={:.4}, sweep_flag={}",
             angle_diff, angle_diff > 0.0);
 
         // 确定SVG弧线标志

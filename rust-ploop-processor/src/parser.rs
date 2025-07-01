@@ -1,4 +1,4 @@
-use crate::{vertex::Vertex, ploop::PLoop, error::*};
+use crate::{vertex::Vertex, ploop::PLoop, error::*, debug_println};
 use regex::Regex;
 
 /// PLOOP文件解析器
@@ -27,7 +27,7 @@ impl PLoopParser {
             if line.starts_with("NEW FRMWORK") {
                 // 如果有当前PLOOP，先完成它
                 if let Some(ploop) = current_ploop.take() {
-                    println!("  完成PLOOP: {}", ploop);
+                    debug_println!("  完成PLOOP: {}", ploop);
                     ploops.push(ploop);
                 }
 
@@ -37,19 +37,19 @@ impl PLoopParser {
                 } else {
                     format!("Framework_{}", line_num + 1)
                 };
-                println!("发现FRMWORK: {}", framework_name);
+                debug_println!("发现FRMWORK: {}", framework_name);
             }
             // 检测PLOOP开始
             else if line == "NEW PLOOP" {
                 current_ploop = Some(PLoop::new(framework_name.clone(), 0.0));
-                println!("  开始PLOOP: {}", framework_name);
+                debug_println!("  开始PLOOP: {}", framework_name);
             }
             // 检测PLOOP高度
             else if line.starts_with("HEIG") {
                 if let Some(ref mut ploop) = current_ploop {
                     if let Some(height) = self.parse_height(line)? {
                         ploop.height = height;
-                        println!("    高度: {}mm", height);
+                        debug_println!("    高度: {}mm", height);
                     }
                 }
             }
@@ -69,7 +69,7 @@ impl PLoopParser {
                 if let Some(ref mut vertex) = current_vertex {
                     if let Some(fradius) = self.parse_fradius(line)? {
                         vertex.set_fradius(fradius);
-                        println!("      发现FRAD: {}mm", fradius);
+                        debug_println!("      发现FRAD: {}mm", fradius);
                     }
                 }
             }
@@ -77,14 +77,14 @@ impl PLoopParser {
             else if line == "END" && current_vertex.is_some() {
                 if let (Some(ref mut ploop), Some(vertex_builder)) = (&mut current_ploop, current_vertex.take()) {
                     let vertex = vertex_builder.build();
-                    println!("      添加顶点: {}", vertex);
+                    debug_println!("      添加顶点: {}", vertex);
                     ploop.add_vertex(vertex);
                 }
             }
             // 检测PLOOP结束
             else if line == "END PLOOP" {
                 if let Some(ploop) = current_ploop.take() {
-                    println!("  完成PLOOP: {}", ploop);
+                    debug_println!("  完成PLOOP: {}", ploop);
                     ploops.push(ploop);
                 }
             }
@@ -92,7 +92,7 @@ impl PLoopParser {
         
         // 处理最后一个PLOOP（如果没有显式的END PLOOP）
         if let Some(ploop) = current_ploop {
-            println!("  完成PLOOP: {}", ploop);
+            debug_println!("  完成PLOOP: {}", ploop);
             ploops.push(ploop);
         }
         

@@ -31,3 +31,7 @@ path = "src/bin/test_k709.rs"
 [lib]
 name = "rust_ploop_processor"
 path = "src/lib.rs"
+
+[features]
+default = []
+debug = []  # 调试信息输出feature

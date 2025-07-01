@@ -3,25 +3,25 @@ use std::fs;
 use std::path::Path;
 
 fn main() -> Result<()> {
-    println!("🚀 Rust PLOOP Processor - K717 截面处理");
-    println!("{}", repeat_char('=', 80));
-    
+    debug_println!("🚀 Rust PLOOP Processor - K717 截面处理");
+    debug_println!("{}", repeat_char('=', 80));
+
     // 读取文件
     let content = fs::read_to_string("../717.txt")
         .map_err(|e| PLoopError::IoError(e))?;
-    
-    println!("文件读取成功，内容长度: {} 字符", content.len());
-    
+
+    debug_println!("文件读取成功，内容长度: {} 字符", content.len());
+
     // 创建处理器
     let processor = PLoopProcessor::new();
-    
+
     // 解析PLOOP数据
-    println!("\n开始解析PLOOP数据...");
+    debug_println!("\n开始解析PLOOP数据...");
     let ploops = processor.parse_file(&content)?;
-    println!("\n解析完成，发现 {} 个PLOOP", ploops.len());
-    
+    debug_println!("\n解析完成，发现 {} 个PLOOP", ploops.len());
+
     if ploops.is_empty() {
-        println!("警告: 没有找到任何有效的PLOOP数据");
+        debug_println!("警告: 没有找到任何有效的PLOOP数据");
         return Ok(());
     }
     
@@ -30,22 +30,22 @@ fn main() -> Result<()> {
         .find(|ploop| ploop.name.contains("K717"))
         .ok_or_else(|| PLoopError::ParseError("没有找到K717 PLOOP".to_string()))?;
     
-    println!("\n找到K717: {}", k717_ploop);
-    println!("{}", repeat_char('=', 80));
-    
+    debug_println!("\n找到K717: {}", k717_ploop);
+    debug_println!("{}", repeat_char('=', 80));
+
     // 处理K717
     let processed_vertices = processor.process_ploop(k717_ploop)?;
-    
+
     // 检查FRADIUS信息是否正确保留
     let fradius_count = processed_vertices.iter().filter(|v| v.has_fradius()).count();
-    println!("处理完成: {} 个顶点，其中 {} 个圆弧顶点", processed_vertices.len(), fradius_count);
-    
+    debug_println!("处理完成: {} 个顶点，其中 {} 个圆弧顶点", processed_vertices.len(), fradius_count);
+
     // 生成详细报告
     let report = processor.generate_profile_report(k717_ploop, &processed_vertices);
-    println!("\n{}", report);
-    
+    debug_println!("\n{}", report);
+
     // 生成SVG
-    println!("生成SVG可视化...");
+    debug_println!("生成SVG可视化...");
     
     // 确保rust-svg目录存在
     let svg_dir = Path::new("rust-svg");
@@ -58,21 +58,21 @@ fn main() -> Result<()> {
     let svg_generator = SimpleSvgGenerator::new();
     svg_generator.generate_svg_with_arcs(k717_ploop, &processed_vertices, svg_filename)?;
     
-    println!("\nK717分析完成！");
-    println!("- 原始顶点数: {}", k717_ploop.vertices.len());
-    println!("- 处理后顶点数: {}", processed_vertices.len());
-    println!("- FRADIUS数量: {}", fradius_count);
-    println!("- SVG文件: {}", svg_filename);
-    
+    debug_println!("\nK717分析完成！");
+    debug_println!("- 原始顶点数: {}", k717_ploop.vertices.len());
+    debug_println!("- 处理后顶点数: {}", processed_vertices.len());
+    debug_println!("- FRADIUS数量: {}", fradius_count);
+    debug_println!("- SVG文件: {}", svg_filename);
+
     // 显示FRADIUS详情
     let fradius_vertices: Vec<_> = k717_ploop.vertices.iter()
         .filter(|v| v.has_fradius())
         .collect();
-    
+
     if !fradius_vertices.is_empty() {
-        println!("\nFRADIUS详情:");
+        debug_println!("\nFRADIUS详情:");
         for (i, vertex) in fradius_vertices.iter().enumerate() {
-            println!("  {}. 位置: ({:.2}, {:.2}) - 半径: {:.2}mm",
+            debug_println!("  {}. 位置: ({:.2}, {:.2}) - 半径: {:.2}mm",
                 i + 1, vertex.x(), vertex.y(), vertex.get_fradius());
         }
     }

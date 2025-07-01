@@ -1,4 +1,4 @@
-use crate::{vertex::*, ploop::*, fradius::*, error::*};
+use crate::{vertex::*, ploop::*, fradius::*, error::*, debug_println};
 use std::fs;
 
 /// 简化的SVG生成器
@@ -146,7 +146,7 @@ impl SimpleSvgGenerator {
         fs::write(filename, &svg_content)
             .map_err(|e| PLoopError::IoError(e))?;
         
-        println!("SVG已保存到: {}", filename);
+        debug_println!("SVG已保存到: {}", filename);
         
         Ok(svg_content)
     }
@@ -199,13 +199,13 @@ impl SimpleSvgGenerator {
             let distance = ((first.x() - last.x()).powi(2) + (first.y() - last.y()).powi(2)).sqrt();
             if distance > 1.0 { // 如果距离大于1mm，则添加闭合顶点
                 path_vertices.push(first);
-                println!("  添加闭合顶点: ({:.2}, {:.2})", processed_vertices[0].x(), processed_vertices[0].y());
+                debug_println!("  添加闭合顶点: ({:.2}, {:.2})", processed_vertices[0].x(), processed_vertices[0].y());
             } else {
-                println!("  首尾顶点已经重合，无需添加闭合顶点");
+                debug_println!("  首尾顶点已经重合，无需添加闭合顶点");
             }
         }
 
-        println!("  路径顶点数: {}", path_vertices.len());
+        debug_println!("  路径顶点数: {}", path_vertices.len());
 
         // 起始点
         let start_x = transform_x(path_vertices[0].x());
@@ -220,7 +220,7 @@ impl SimpleSvgGenerator {
 
             // 检查前一个顶点是否有FRADIUS（这表示需要绘制圆弧）
             if prev_vertex.has_fradius() {
-                println!("  检查顶点[{}]: ({:.2}, {:.2}) FRADIUS:{:.2} -> 顶点[{}]: ({:.2}, {:.2})",
+                debug_println!("  检查顶点[{}]: ({:.2}, {:.2}) FRADIUS:{:.2} -> 顶点[{}]: ({:.2}, {:.2})",
                     i-1, prev_vertex.x(), prev_vertex.y(), prev_vertex.get_fradius(),
                     i, current.x(), current.y());
                 // 找到对应的原始顶点来计算圆弧
@@ -254,7 +254,7 @@ impl SimpleSvgGenerator {
                             &ploop.vertices[0]
                         };
 
-                        println!("  绘制圆弧: 从({:.2}, {:.2}) 经过({:.2}, {:.2}) 到({:.2}, {:.2}) FRADIUS:{:.2}",
+                        debug_println!("  绘制圆弧: 从({:.2}, {:.2}) 经过({:.2}, {:.2}) 到({:.2}, {:.2}) FRADIUS:{:.2}",
                             orig_prev.x(), orig_prev.y(), original_fradius_vertex.x(), original_fradius_vertex.y(),
                             orig_next.x(), orig_next.y(), original_fradius_vertex.get_fradius());
 
@@ -278,7 +278,7 @@ impl SimpleSvgGenerator {
                                 radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y
                             ));
 
-                            println!("    SVG圆弧命令: A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
+                            debug_println!("    SVG圆弧命令: A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
                                 radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y);
 
                             // 从圆弧终点切点连接到下一个顶点
@@ -290,7 +290,7 @@ impl SimpleSvgGenerator {
                             let x = transform_x(current.x());
                             let y = transform_y(current.y());
                             path_commands.push(format!("L {:.2} {:.2}", x, y));
-                            println!("    圆弧计算失败，绘制直线到({:.2}, {:.2})", current.x(), current.y());
+                            debug_println!("    圆弧计算失败，绘制直线到({:.2}, {:.2})", current.x(), current.y());
                         }
                 } else {
                     // 找不到对应的FRADIUS顶点，画直线
@@ -318,9 +318,9 @@ impl SimpleSvgGenerator {
             if distance < 1.0 {
                 // 如果最后一个顶点就是起始顶点，使用Z命令闭合
                 path_commands.push("Z".to_string());
-                println!("    使用Z命令闭合路径");
+                debug_println!("    使用Z命令闭合路径");
             } else {
-                println!("    路径已经通过顶点自然闭合");
+                debug_println!("    路径已经通过顶点自然闭合");
             }
         }
 

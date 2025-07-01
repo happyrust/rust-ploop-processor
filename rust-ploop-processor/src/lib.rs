@@ -50,3 +50,30 @@ pub const DEDUP_TOLERANCE: f64 = 1.0;
 
 /// 共线检测容差
 pub const COLLINEAR_TOLERANCE: f64 = 0.1;
+
+/// 调试输出宏 - 只在debug feature启用时输出
+#[macro_export]
+macro_rules! debug_println {
+    ($($arg:tt)*) => {
+        #[cfg(feature = "debug")]
+        println!($($arg)*);
+    };
+}
+
+/// 调试错误输出宏 - 只在debug feature启用时输出
+#[macro_export]
+macro_rules! debug_eprintln {
+    ($($arg:tt)*) => {
+        #[cfg(feature = "debug")]
+        eprintln!($($arg)*);
+    };
+}
+
+/// 调试信息宏 - 只在debug feature启用时输出
+#[macro_export]
+macro_rules! debug_info {
+    ($($arg:tt)*) => {
+        #[cfg(feature = "debug")]
+        println!("[DEBUG] {}", format!($($arg)*));
+    };
+}

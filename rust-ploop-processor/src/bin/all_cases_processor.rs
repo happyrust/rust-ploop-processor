@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 
 fn main() -> Result<()> {
-    println!("🚀 Rust PLOOP Processor - 批量处理test-data目录");
-    println!("{}", "=".repeat(80));
+    debug_println!("🚀 Rust PLOOP Processor - 批量处理test-data目录");
+    debug_println!("{}", "=".repeat(80));
 
     // 查找test-data目录中的所有.txt文件
     let test_data_dir = Path::new("../test-data");
@@ -25,7 +25,7 @@ fn main() -> Result<()> {
     }
 
     txt_files.sort();
-    println!("找到 {} 个数据文件", txt_files.len());
+    debug_println!("找到 {} 个数据文件", txt_files.len());
 
     // 创建处理器
     let processor = PLoopProcessor::new();
@@ -52,14 +52,14 @@ fn main() -> Result<()> {
     // 处理每个文件
     for (file_idx, file_path) in txt_files.iter().enumerate() {
         let filename = file_path.file_name().unwrap().to_string_lossy();
-        println!("{}", "=".repeat(80));
-        println!("处理文件 [{}/{}]: {}", file_idx + 1, txt_files.len(), filename);
+        debug_println!("{}", "=".repeat(80));
+        debug_println!("处理文件 [{}/{}]: {}", file_idx + 1, txt_files.len(), filename);
 
         // 读取文件
         let content = match fs::read_to_string(file_path) {
             Ok(content) => content,
             Err(e) => {
-                println!("  ❌ 读取文件失败: {}", e);
+                debug_println!("  ❌ 读取文件失败: {}", e);
                 continue;
             }
         };
@@ -68,13 +68,13 @@ fn main() -> Result<()> {
         let ploops = match processor.parse_file(&content) {
             Ok(ploops) => ploops,
             Err(e) => {
-                println!("  ❌ 解析失败: {}", e);
+                debug_println!("  ❌ 解析失败: {}", e);
                 continue;
             }
         };
 
         if ploops.is_empty() {
-            println!("  ⚠️ 没有找到PLOOP数据");
+            debug_println!("  ⚠️ 没有找到PLOOP数据");
             continue;
         }
 
@@ -83,13 +83,13 @@ fn main() -> Result<()> {
 
         // 处理每个PLOOP
         for (i, ploop) in ploops.iter().enumerate() {
-            println!("  处理 PLOOP [{}/{}]: {}", i + 1, ploops.len(), ploop.name);
-            println!("    原始顶点数: {}", ploop.vertices.len());
+            debug_println!("  处理 PLOOP [{}/{}]: {}", i + 1, ploops.len(), ploop.name);
+            debug_println!("    原始顶点数: {}", ploop.vertices.len());
 
             // 检查原始FRADIUS数量
             let original_fradius_count = ploop.vertices.iter().filter(|v| v.has_fradius()).count();
             if original_fradius_count > 0 {
-                println!("    原始FRADIUS数量: {}", original_fradius_count);
+                debug_println!("    原始FRADIUS数量: {}", original_fradius_count);
             }
 
             // 处理PLOOP
@@ -97,8 +97,8 @@ fn main() -> Result<()> {
                 Ok(processed_vertices) => {
                     let fradius_count = processed_vertices.iter().filter(|v| v.has_fradius()).count();
 
-                    println!("    处理后顶点数: {}", processed_vertices.len());
-                    println!("    处理后FRADIUS数量: {}", fradius_count);
+                    debug_println!("    处理后顶点数: {}", processed_vertices.len());
+                    debug_println!("    处理后FRADIUS数量: {}", fradius_count);
 
                     // 生成文件名
                     let safe_name = ploop.name.replace("/", "_").replace("-", "_");
@@ -107,10 +107,10 @@ fn main() -> Result<()> {
                     // 生成SVG
                     match svg_generator.generate_svg_with_arcs(ploop, &processed_vertices, &svg_filename) {
                         Ok(_) => {
-                            println!("    ✅ SVG生成成功: {}", svg_filename);
+                            debug_println!("    ✅ SVG生成成功: {}", svg_filename);
                         }
                         Err(e) => {
-                            println!("    ❌ SVG生成失败: {}", e);
+                            debug_println!("    ❌ SVG生成失败: {}", e);
                         }
                     }
 
@@ -128,37 +128,37 @@ fn main() -> Result<()> {
                     }
                 }
                 Err(e) => {
-                    println!("    ❌ 处理失败: {}", e);
+                    debug_println!("    ❌ 处理失败: {}", e);
                 }
             }
         }
     }
 
     // 最终统计
-    println!("{}", "=".repeat(80));
-    println!("🎉 批量处理完成！");
-    println!("- 总文件数: {}", total_files);
-    println!("- 总PLOOP数量: {}", total_ploops);
-    println!("- 成功处理数量: {}", processed_count);
-    println!("- 总顶点数: {}", total_vertices);
-    println!("- 总FRADIUS数量: {}", total_fradius);
-    println!("- 输出目录: rust-svg/");
+    debug_println!("{}", "=".repeat(80));
+    debug_println!("🎉 批量处理完成！");
+    debug_println!("- 总文件数: {}", total_files);
+    debug_println!("- 总PLOOP数量: {}", total_ploops);
+    debug_println!("- 成功处理数量: {}", processed_count);
+    debug_println!("- 总顶点数: {}", total_vertices);
+    debug_println!("- 总FRADIUS数量: {}", total_fradius);
+    debug_println!("- 输出目录: rust-svg/");
 
     // 列出包含FRADIUS的案例
     if !fradius_cases.is_empty() {
-        println!("\n包含FRADIUS的案例:");
+        debug_println!("\n包含FRADIUS的案例:");
         for (name, original_count, processed_count) in &fradius_cases {
-            println!("  - {}: {} 个原始FRADIUS → {} 个处理后FRADIUS",
+            debug_println!("  - {}: {} 个原始FRADIUS → {} 个处理后FRADIUS",
                 name, original_count, processed_count);
         }
     } else {
-        println!("\n没有发现包含FRADIUS的案例");
+        debug_println!("\n没有发现包含FRADIUS的案例");
     }
 
     // 详细结果列表
-    println!("\n详细处理结果:");
+    debug_println!("\n详细处理结果:");
     for (name, original_vertices, processed_vertices, original_fradius, processed_fradius) in &all_results {
-        println!("  - {}: {} → {} 顶点, FRADIUS: {} → {}",
+        debug_println!("  - {}: {} → {} 顶点, FRADIUS: {} → {}",
             name, original_vertices, processed_vertices, original_fradius, processed_fradius);
     }
 
