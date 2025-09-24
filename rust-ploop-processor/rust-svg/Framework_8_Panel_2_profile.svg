@@ -50,28 +50,35 @@
 <line x1="60" y1="610" x2="940" y2="610" stroke="lightgray" stroke-width="1" opacity="0.3"/>
 <line x1="60" y1="660" x2="940" y2="660" stroke="lightgray" stroke-width="1" opacity="0.3"/>
 <line x1="60" y1="710" x2="940" y2="710" stroke="lightgray" stroke-width="1" opacity="0.3"/>
-<rect x="710" y="678" width="280" height="112" fill="white" stroke="gray" stroke-width="1" opacity="0.95" rx="5"/>
-<text x="850" y="693" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="black">顶点坐标表</text>
-<text x="720" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">序号</text>
-<text x="760" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">X (mm)</text>
-<text x="860" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">Y (mm)</text>
-<line x1="715" y1="711" x2="985" y2="711" stroke="lightgray" stroke-width="1"/>
-<text x="725" y="723" text-anchor="middle" font-family="Arial" font-size="9" fill="black">0</text>
+<rect x="630" y="678" width="360" height="112" fill="white" stroke="gray" stroke-width="1" opacity="0.95" rx="5"/>
+<text x="810" y="693" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="black">顶点坐标表</text>
+<text x="640" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">序号</text>
+<text x="680" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">X (mm)</text>
+<text x="760" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="gray">Y (mm)</text>
+<text x="840" y="708" font-family="Arial" font-size="10" font-weight="bold" fill="orange">FRADIUS</text>
+<line x1="635" y1="711" x2="985" y2="711" stroke="lightgray" stroke-width="1"/>
+<text x="645" y="723" text-anchor="middle" font-family="Arial" font-size="9" fill="black">0</text>
+<text x="685" y="723" font-family="Arial" font-size="9" fill="black">0.00</text>
 <text x="765" y="723" font-family="Arial" font-size="9" fill="black">0.00</text>
-<text x="865" y="723" font-family="Arial" font-size="9" fill="black">0.00</text>
-<text x="725" y="735" text-anchor="middle" font-family="Arial" font-size="9" fill="black">1</text>
-<text x="765" y="735" font-family="Arial" font-size="9" fill="black">-277.53</text>
-<text x="865" y="735" font-family="Arial" font-size="9" fill="black">0.43</text>
-<text x="725" y="747" text-anchor="middle" font-family="Arial" font-size="9" fill="black">2</text>
-<text x="765" y="747" font-family="Arial" font-size="9" fill="black">-2775.29</text>
-<text x="865" y="747" font-family="Arial" font-size="9" fill="black">2502.05</text>
-<text x="725" y="759" text-anchor="middle" font-family="Arial" font-size="9" fill="black">3</text>
-<text x="765" y="759" font-family="Arial" font-size="9" fill="black">-2775.29</text>
-<text x="865" y="759" font-family="Arial" font-size="9" fill="black">3057.18</text>
-<text x="725" y="771" text-anchor="middle" font-family="Arial" font-size="9" fill="black">4</text>
-<text x="765" y="771" font-family="Arial" font-size="9" fill="black">-277.53</text>
-<text x="865" y="771" font-family="Arial" font-size="9" fill="black">5558.85</text>
-<text x="725" y="783" text-anchor="middle" font-family="Arial" font-size="9" fill="black">5</text>
-<text x="765" y="783" font-family="Arial" font-size="9" fill="black">0.00</text>
-<text x="865" y="783" font-family="Arial" font-size="9" fill="black">5559.29</text>
+<text x="845" y="723" font-family="Arial" font-size="9" fill="gray">-</text>
+<text x="645" y="735" text-anchor="middle" font-family="Arial" font-size="9" fill="black">1</text>
+<text x="685" y="735" font-family="Arial" font-size="9" fill="black">-277.53</text>
+<text x="765" y="735" font-family="Arial" font-size="9" fill="black">0.43</text>
+<text x="845" y="735" font-family="Arial" font-size="9" font-weight="bold" fill="orange">2779.7</text>
+<text x="645" y="747" text-anchor="middle" font-family="Arial" font-size="9" fill="black">2</text>
+<text x="685" y="747" font-family="Arial" font-size="9" fill="black">-2775.29</text>
+<text x="765" y="747" font-family="Arial" font-size="9" fill="black">2502.05</text>
+<text x="845" y="747" font-family="Arial" font-size="9" fill="gray">-</text>
+<text x="645" y="759" text-anchor="middle" font-family="Arial" font-size="9" fill="black">3</text>
+<text x="685" y="759" font-family="Arial" font-size="9" fill="black">-2775.29</text>
+<text x="765" y="759" font-family="Arial" font-size="9" fill="black">3057.18</text>
+<text x="845" y="759" font-family="Arial" font-size="9" font-weight="bold" fill="orange">2779.7</text>
+<text x="645" y="771" text-anchor="middle" font-family="Arial" font-size="9" fill="black">4</text>
+<text x="685" y="771" font-family="Arial" font-size="9" fill="black">-277.53</text>
+<text x="765" y="771" font-family="Arial" font-size="9" fill="black">5558.85</text>
+<text x="845" y="771" font-family="Arial" font-size="9" fill="gray">-</text>
+<text x="645" y="783" text-anchor="middle" font-family="Arial" font-size="9" fill="black">5</text>
+<text x="685" y="783" font-family="Arial" font-size="9" fill="black">0.00</text>
+<text x="765" y="783" font-family="Arial" font-size="9" fill="black">5559.29</text>
+<text x="845" y="783" font-family="Arial" font-size="9" fill="gray">-</text>
 </svg>

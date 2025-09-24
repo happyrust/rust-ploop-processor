@@ -329,7 +329,7 @@ impl SimpleSvgGenerator {
     
     /// 添加坐标表格
     fn add_coordinate_table(&self, svg_content: &mut String, vertices: &[Vertex]) {
-        let table_width = 280;
+        let table_width = 360; // 增加宽度以容纳 FRADIUS 列
         let table_height = (vertices.len().min(20) * 12 + 40).min(280);
         let table_x = self.width - table_width - 10;
         let table_y = self.height - table_height as u32 - 10;
@@ -358,7 +358,11 @@ impl SimpleSvgGenerator {
         ));
         svg_content.push_str(&format!(
             "<text x=\"{}\" y=\"{}\" font-family=\"Arial\" font-size=\"10\" font-weight=\"bold\" fill=\"gray\">Y (mm)</text>\n",
-            table_x + 150, header_y
+            table_x + 130, header_y
+        ));
+        svg_content.push_str(&format!(
+            "<text x=\"{}\" y=\"{}\" font-family=\"Arial\" font-size=\"10\" font-weight=\"bold\" fill=\"orange\">FRADIUS</text>\n",
+            table_x + 210, header_y
         ));
         
         // 分隔线
@@ -371,7 +375,7 @@ impl SimpleSvgGenerator {
         let max_display = vertices.len().min(20);
         for (i, vertex) in vertices.iter().take(max_display).enumerate() {
             let row_y = header_y + 15 + (i as u32) * 12;
-            
+
             svg_content.push_str(&format!(
                 "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"9\" fill=\"black\">{}</text>\n",
                 table_x + 15, row_y, i
@@ -382,8 +386,21 @@ impl SimpleSvgGenerator {
             ));
             svg_content.push_str(&format!(
                 "<text x=\"{}\" y=\"{}\" font-family=\"Arial\" font-size=\"9\" fill=\"black\">{:.2}</text>\n",
-                table_x + 155, row_y, vertex.y()
+                table_x + 135, row_y, vertex.y()
             ));
+
+            // 添加 FRADIUS 信息
+            if let Some(fradius) = vertex.fradius {
+                svg_content.push_str(&format!(
+                    "<text x=\"{}\" y=\"{}\" font-family=\"Arial\" font-size=\"9\" font-weight=\"bold\" fill=\"orange\">{:.1}</text>\n",
+                    table_x + 215, row_y, fradius
+                ));
+            } else {
+                svg_content.push_str(&format!(
+                    "<text x=\"{}\" y=\"{}\" font-family=\"Arial\" font-size=\"9\" fill=\"gray\">-</text>\n",
+                    table_x + 215, row_y
+                ));
+            }
         }
     }
 }
