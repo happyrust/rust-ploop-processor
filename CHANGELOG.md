@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Support for X/Y/Z coordinate format parsing (e.g., `POS X 0mm Y 0.05mm Z 0mm`)
+- Support for multi-PANEL file structure processing
+- Enhanced PLOOP naming with PANEL information (e.g., `Framework_8_Panel_1`)
+- FRADIUS parameter display in SVG coordinate tables
+- Multi-PLOOP processing capability for files containing multiple PANELs
+
+### Changed
+- Extended coordinate parser to support both X/Y/Z and directional (E/W/N/S) formats
+- Improved PLOOP naming convention to include PANEL information
+- Enhanced SVG coordinate table to display FRADIUS values with color coding
+- Modified parser to properly handle multiple PLOOP sections within a single file
+
+### Fixed
+- Fixed issue where only the last PLOOP in multi-PANEL files was processed
+- Resolved coordinate parsing failures for X/Y/Z format files
+- Maintained full backward compatibility with existing directional coordinate files
+
+### Technical Details
+- Added PANEL detection and counting logic in parser
+- Implemented proper PLOOP completion and storage before starting new PLOOP
+- Extended `parse_position` method with X/Y/Z format support as primary parser
+- Enhanced SVG generator to display FRADIUS information in coordinate tables
+- Preserved all existing FRADIUS processing and arc generation functionality
+
+### Files Processed Successfully
+- All existing K701-K718 files continue to work perfectly
+- New support for `frmw.txt` with 2 PANELs containing 5 total FRADIUS arcs
+- Generated correct SVG files for both `Framework_8_Panel_1` and `Framework_8_Panel_2`
+
+## [Previous Versions]
+- Initial implementation with directional coordinate support
+- FRADIUS arc processing and SVG generation
+- AVEVA-style collinear processing
+- Comprehensive test suite with K701-K718 files

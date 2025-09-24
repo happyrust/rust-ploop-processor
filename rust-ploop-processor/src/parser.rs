@@ -19,6 +19,7 @@ impl PLoopParser {
         let mut current_ploop: Option<PLoop> = None;
         let mut current_vertex: Option<VertexBuilder> = None;
         let mut framework_name = "Unknown".to_string();
+        let mut panel_count = 0;
         
         for (line_num, line) in lines.iter().enumerate() {
             let line = line.trim();
@@ -37,12 +38,29 @@ impl PLoopParser {
                 } else {
                     format!("Framework_{}", line_num + 1)
                 };
+                panel_count = 0; // 重置 PANEL 计数
                 debug_println!("发现FRMWORK: {}", framework_name);
+            }
+            // 检测PANEL开始
+            else if line == "NEW PANEL" {
+                panel_count += 1;
+                debug_println!("  发现PANEL: {}", panel_count);
             }
             // 检测PLOOP开始
             else if line == "NEW PLOOP" {
-                current_ploop = Some(PLoop::new(framework_name.clone(), 0.0));
-                debug_println!("  开始PLOOP: {}", framework_name);
+                // 如果有当前PLOOP，先完成它
+                if let Some(ploop) = current_ploop.take() {
+                    debug_println!("  完成PLOOP: {}", ploop);
+                    ploops.push(ploop);
+                }
+
+                let ploop_name = if panel_count > 0 {
+                    format!("{}_Panel_{}", framework_name, panel_count)
+                } else {
+                    format!("{}_Panel_1", framework_name)
+                };
+                current_ploop = Some(PLoop::new(ploop_name.clone(), 0.0));
+                debug_println!("  开始PLOOP: {}", ploop_name);
             }
             // 检测PLOOP高度
             else if line.starts_with("HEIG") {
@@ -101,7 +119,21 @@ impl PLoopParser {
     
     /// 解析位置信息
     fn parse_position(&self, line: &str) -> Result<(f64, f64, f64)> {
-        // 通用的坐标解析正则表达式，支持各种坐标轴标识符
+        // 首先尝试解析 X/Y/Z 格式: POS X 0mm Y 0.05mm Z 0mm
+        let xyz_re = Regex::new(r"POS\s+X\s+([-\d.]+)mm\s+Y\s+([-\d.]+)mm\s+Z\s+([-\d.]+)mm")
+            .map_err(|e| PLoopError::ParseError(format!("正则表达式错误: {}", e)))?;
+
+        if let Some(caps) = xyz_re.captures(line) {
+            let x = caps[1].parse::<f64>()
+                .map_err(|e| PLoopError::ParseError(format!("解析X坐标失败: {}", e)))?;
+            let y = caps[2].parse::<f64>()
+                .map_err(|e| PLoopError::ParseError(format!("解析Y坐标失败: {}", e)))?;
+            let z = caps[3].parse::<f64>()
+                .map_err(|e| PLoopError::ParseError(format!("解析Z坐标失败: {}", e)))?;
+            return Ok((x, y, z));
+        }
+
+        // 如果X/Y/Z格式失败，尝试方向性坐标格式
         let re = Regex::new(r"POS\s+([EWNS])\s+([-\d.]+)mm\s+([EWNS])\s+([-\d.]+)mm\s+([UZ])\s+([-\d.]+)mm")
             .map_err(|e| PLoopError::ParseError(format!("正则表达式错误: {}", e)))?;
 
