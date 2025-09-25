@@ -179,7 +179,7 @@ impl FradiusProcessor {
                 arc_info.end_point.y,
                 vertex.z(),
             );
-            
+
             Ok(vec![start_vertex, end_vertex])
         } else {
             Ok(vec![vertex.clone()])

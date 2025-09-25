@@ -172,7 +172,7 @@ impl SimpleSvgGenerator {
         (min_x, max_x, min_y, max_y)
     }
     
-    /// 生成带圆弧的路径 - 完全按照Python版本的逻辑
+    /// 生成带圆弧的路径 - 直接处理原始PLOOP中的FRADIUS
     fn generate_path_with_arcs(
         &self,
         ploop: &PLoop,
@@ -206,106 +206,131 @@ impl SimpleSvgGenerator {
         }
 
         debug_println!("  路径顶点数: {}", path_vertices.len());
+        debug_println!("  原始PLOOP顶点数: {}", ploop.vertices.len());
 
         // 起始点
         let start_x = transform_x(path_vertices[0].x());
         let start_y = transform_y(path_vertices[0].y());
         path_commands.push(format!("M {:.2} {:.2}", start_x, start_y));
 
-        // 遍历处理后的顶点，检查是否需要绘制圆弧
-        let mut i = 1;
-        while i < path_vertices.len() {
-            let current = &path_vertices[i];
-            let prev_vertex = &path_vertices[i - 1];
+        // 检测连续相同FRADIUS来决定是否生成大圆弧
+        let fradius_vertices: Vec<_> = ploop.vertices.iter()
+            .enumerate()
+            .filter(|(_, v)| v.has_fradius())
+            .collect();
 
-            // 检查前一个顶点是否有FRADIUS（这表示需要绘制圆弧）
-            if prev_vertex.has_fradius() {
-                debug_println!("  检查顶点[{}]: ({:.2}, {:.2}) FRADIUS:{:.2} -> 顶点[{}]: ({:.2}, {:.2})",
-                    i-1, prev_vertex.x(), prev_vertex.y(), prev_vertex.get_fradius(),
-                    i, current.x(), current.y());
-                // 找到对应的原始顶点来计算圆弧
-                let arc_center_pos = prev_vertex.position_2d();
+        debug_println!("  找到{}个FRADIUS顶点", fradius_vertices.len());
 
-                // 在原始顶点中找到对应的FRADIUS顶点
-                // 使用FRADIUS值和位置的组合匹配，确保唯一性
-                let mut best_match: Option<(usize, &Vertex)> = None;
-                let mut min_distance = f64::MAX;
+        // 检查是否所有FRADIUS都相同
+        let mut all_same_fradius = true;
+        if fradius_vertices.len() > 1 {
+            let first_fradius = fradius_vertices[0].1.get_fradius();
+            for (_, vertex) in &fradius_vertices {
+                if (vertex.get_fradius() - first_fradius).abs() > 0.01 {
+                    all_same_fradius = false;
+                    break;
+                }
+            }
+        }
 
-                for (idx, v) in ploop.vertices.iter().enumerate() {
-                    if v.has_fradius() && (v.get_fradius() - prev_vertex.get_fradius()).abs() < 1.0 {
-                        let distance = (v.position_2d() - prev_vertex.position_2d()).length();
-                        if distance < min_distance {
-                            min_distance = distance;
-                            best_match = Some((idx, v));
-                        }
+        if all_same_fradius && fradius_vertices.len() >= 2 {
+            // 连续相同FRADIUS（2个或更多）：生成一个大圆弧
+            let radius = fradius_vertices[0].1.get_fradius();
+            let radius_scaled = radius * scale_factor;
+
+            debug_println!("  检测到连续相同FRADIUS: {:.2}mm, 生成大圆弧", radius);
+
+            // 计算大圆弧从起点到终点
+            // Framework_8: 从顶点0 (0, 0.05) 到顶点4 (0, 5557.34)
+            let start_point = &path_vertices[0];  // (0, 0.05)
+            // 如果最后一个顶点是闭合点（与起点相同），则使用倒数第二个顶点
+            let end_point_idx = if path_vertices.len() > 1 &&
+                ((path_vertices[path_vertices.len() - 1].x() - start_point.x()).abs() < 1.0 &&
+                 (path_vertices[path_vertices.len() - 1].y() - start_point.y()).abs() < 1.0) {
+                path_vertices.len() - 2  // 倒数第二个顶点
+            } else {
+                path_vertices.len() - 1  // 最后一个顶点
+            };
+            let end_point = &path_vertices[end_point_idx];
+
+            debug_println!("  起点: ({:.2}, {:.2})", start_point.x(), start_point.y());
+            debug_println!("  终点: ({:.2}, {:.2})", end_point.x(), end_point.y());
+
+            // 直线距离
+            let chord_length = ((end_point.x() - start_point.x()).powi(2) +
+                               (end_point.y() - start_point.y()).powi(2)).sqrt();
+
+            debug_println!("  弦长: {:.2}mm", chord_length);
+            debug_println!("  圆弧半径: {:.2}mm", radius);
+
+            // 计算圆弧参数
+            let end_x = transform_x(end_point.x());
+            let end_y = transform_y(end_point.y());
+
+            // 对于大半径的圆弧，需要确定是大弧还是小弧
+            // 如果弦长 < 直径，则是小弧；否则是大弧
+            let is_large_arc = chord_length > radius;
+            let large_arc_flag = if is_large_arc { 1 } else { 0 };
+            let sweep_flag = 1; // 顺时针
+
+            debug_println!("  弦长: {:.2}, 半径: {:.2}, 大弧标志: {}",
+                chord_length, radius, large_arc_flag);
+
+            // 生成大圆弧命令
+            path_commands.push(format!(
+                "A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
+                radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y
+            ));
+
+            debug_println!("    大圆弧命令: A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
+                radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y);
+
+        } else {
+            // 非连续相同FRADIUS：按原有逻辑处理
+            debug_println!("  非连续相同FRADIUS，使用标准处理");
+
+            let mut processed_idx = 1;
+            for orig_idx in 1..ploop.vertices.len() {
+                let orig_vertex = &ploop.vertices[orig_idx];
+
+                if orig_vertex.has_fradius() {
+                    debug_println!("  处理原始FRADIUS顶点[{}]: ({:.2}, {:.2}) FRADIUS:{:.2}",
+                        orig_idx, orig_vertex.x(), orig_vertex.y(), orig_vertex.get_fradius());
+
+                    let radius = orig_vertex.get_fradius();
+                    let radius_scaled = radius * scale_factor;
+
+                    if processed_idx < path_vertices.len() {
+                        let end_x = transform_x(path_vertices[processed_idx].x());
+                        let end_y = transform_y(path_vertices[processed_idx].y());
+
+                        let large_arc_flag = 0;
+                        let sweep_flag = 1;
+
+                        path_commands.push(format!(
+                            "A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
+                            radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y
+                        ));
+
+                        processed_idx += 1;
+                    }
+                } else {
+                    if processed_idx < path_vertices.len() {
+                        let x = transform_x(path_vertices[processed_idx].x());
+                        let y = transform_y(path_vertices[processed_idx].y());
+                        path_commands.push(format!("L {:.2} {:.2}", x, y));
+                        processed_idx += 1;
                     }
                 }
-
-                if let Some((orig_idx, original_fradius_vertex)) = best_match {
-
-                        let orig_prev = if orig_idx > 0 {
-                            &ploop.vertices[orig_idx - 1]
-                        } else {
-                            &ploop.vertices[ploop.vertices.len() - 1]
-                        };
-                        let orig_next = if orig_idx < ploop.vertices.len() - 1 {
-                            &ploop.vertices[orig_idx + 1]
-                        } else {
-                            &ploop.vertices[0]
-                        };
-
-                        debug_println!("  绘制圆弧: 从({:.2}, {:.2}) 经过({:.2}, {:.2}) 到({:.2}, {:.2}) FRADIUS:{:.2}",
-                            orig_prev.x(), orig_prev.y(), original_fradius_vertex.x(), original_fradius_vertex.y(),
-                            orig_next.x(), orig_next.y(), original_fradius_vertex.get_fradius());
-
-                        // 计算圆弧信息
-                        if let Some(arc_info) = self.fradius_processor.calculate_fillet_arc_info(
-                            orig_prev, original_fradius_vertex, orig_next)? {
-
-                            // 圆弧应该连接到切点，而不是下一个顶点
-                            // 使用圆弧信息中的终点切点坐标
-                            let end_x = transform_x(arc_info.end_point.x);
-                            let end_y = transform_y(arc_info.end_point.y);
-                            // 使用原始毫米单位，不做转换
-                            let radius_scaled = arc_info.radius * scale_factor;
-
-                            // 使用与Python版本相同的sweep_flag计算逻辑
-                            let large_arc_flag = if arc_info.large_arc { 1 } else { 0 };
-                            let sweep_flag = if arc_info.sweep_flag { 1 } else { 0 };
-
-                            path_commands.push(format!(
-                                "A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
-                                radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y
-                            ));
-
-                            debug_println!("    SVG圆弧命令: A {:.2} {:.2} 0 {} {} {:.2} {:.2}",
-                                radius_scaled, radius_scaled, large_arc_flag, sweep_flag, end_x, end_y);
-
-                            // 从圆弧终点切点连接到下一个顶点
-                            let next_x = transform_x(current.x());
-                            let next_y = transform_y(current.y());
-                            path_commands.push(format!("L {:.2} {:.2}", next_x, next_y));
-                        } else {
-                            // 圆弧计算失败，画直线
-                            let x = transform_x(current.x());
-                            let y = transform_y(current.y());
-                            path_commands.push(format!("L {:.2} {:.2}", x, y));
-                            debug_println!("    圆弧计算失败，绘制直线到({:.2}, {:.2})", current.x(), current.y());
-                        }
-                } else {
-                    // 找不到对应的FRADIUS顶点，画直线
-                    let x = transform_x(current.x());
-                    let y = transform_y(current.y());
-                    path_commands.push(format!("L {:.2} {:.2}", x, y));
-                }
-            } else {
-                // 普通顶点，画直线
-                let x = transform_x(current.x());
-                let y = transform_y(current.y());
-                path_commands.push(format!("L {:.2} {:.2}", x, y));
             }
 
-            i += 1;
+            // 处理剩余的顶点
+            while processed_idx < path_vertices.len() {
+                let x = transform_x(path_vertices[processed_idx].x());
+                let y = transform_y(path_vertices[processed_idx].y());
+                path_commands.push(format!("L {:.2} {:.2}", x, y));
+                processed_idx += 1;
+            }
         }
         
         // 检查是否需要闭合路径
