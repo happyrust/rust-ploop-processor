@@ -1,0 +1,34 @@
+[package]
+name = "ploop-rs"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+glam = { version = "0.30", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+approx = "0.5"
+
+[[bin]]
+name = "ploop-processor"
+path = "src/bin/processor.rs"
+
+[[bin]]
+name = "ploop-annotated-svg"
+path = "src/bin/annotated_svg.rs"
+
+[[bin]]
+name = "ploop-simple-svg"
+path = "src/bin/simple_svg.rs"
+
+[[bin]]
+name = "ploop-verify-arc"
+path = "src/bin/verify_arc.rs"
+
+[lib]
+name = "ploop_rs"
+path = "src/lib.rs"

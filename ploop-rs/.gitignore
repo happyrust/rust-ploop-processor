@@ -1,0 +1,21 @@
+# Rust
+/target/
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# 输出文件
+rust_results/
+*.svg
+*.json
+!Cargo.toml
+!test_data/*.json
+

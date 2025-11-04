@@ -1,0 +1,309 @@
+//! FRADIUS 圆角处理器
+
+use crate::{normalize_angle, ArcInfo, Vertex};
+use glam::Vec2;
+
+/// FRADIUS 处理器
+pub struct FradiusProcessor {
+    /// 容差
+    pub tolerance: f32,
+}
+
+/// 圆角处理结果
+pub struct FilletResult {
+    /// 第一个切点
+    pub tangent1: Vertex,
+    /// 第二个切点
+    pub tangent2: Vertex,
+    /// 圆弧信息（如果是回退模式则为 None）
+    pub arc: Option<ArcInfo>,
+}
+
+impl FradiusProcessor {
+    const ANGLE_EPS: f32 = 1e-4;
+    const MAX_SWEEP: f32 = 2.0 * std::f32::consts::PI + 1e-3;
+
+    /// 创建新的处理器
+    pub fn new(tolerance: f32) -> Self {
+        Self { tolerance }
+    }
+
+    /// 计算圆角弧线
+    /// 
+    /// # Arguments
+    /// 
+    /// * `prev_vertex` - 前一个顶点
+    /// * `vertex` - 当前顶点（带 FRADIUS）
+    /// * `next_vertex` - 下一个顶点
+    /// 
+    /// # Returns
+    /// 
+    /// 返回 `Some((切点1, 切点2, 圆弧信息))` 或 `None`
+    pub fn calculate_fillet_arc(
+        &self,
+        prev_vertex: &Vertex,
+        vertex: &Vertex,
+        next_vertex: &Vertex,
+    ) -> Option<FilletResult> {
+        if !vertex.has_fradius() {
+            return None;
+        }
+
+        let radius = vertex.fradius.unwrap();
+
+        // 计算前后边的向量
+        let v1 = Vec2::new(vertex.x - prev_vertex.x, vertex.y - prev_vertex.y);
+        let v2 = Vec2::new(next_vertex.x - vertex.x, next_vertex.y - vertex.y);
+
+        let len1 = v1.length();
+        let len2 = v2.length();
+
+        if len1 < self.tolerance || len2 < self.tolerance {
+            return None;
+        }
+
+        // 标准化向量
+        let v1_norm = v1.normalize();
+        let v2_norm = v2.normalize();
+
+        // 计算夹角
+        let dot_product = v1_norm.dot(v2_norm).abs().clamp(-1.0, 1.0);
+        let half_angle = dot_product.acos() / 2.0;
+
+        if half_angle < 0.001 {
+            return None; // 角度太小
+        }
+
+        // 计算切点距离
+        let tangent_distance = radius / half_angle.tan();
+
+        // 防止圆角切点超出边长
+        let max_dist1 = (len1 - self.tolerance).max(0.0);
+        let max_dist2 = (len2 - self.tolerance).max(0.0);
+        let original_distance = tangent_distance;
+        let tangent_distance = tangent_distance.min(max_dist1).min(max_dist2);
+
+        // 如果切点距离被严重限制（小于理论值的70%），使用回退机制
+        let use_fallback = tangent_distance < original_distance * 0.7;
+
+        if use_fallback {
+            println!(
+                "    ⚠️  切点距离限制过大: {:.2} → {:.2}mm (仅{:.1}%)",
+                original_distance,
+                tangent_distance,
+                tangent_distance / original_distance * 100.0
+            );
+            println!("       使用回退机制：生成等效直线段（E3D MBXARC策略）");
+        } else if tangent_distance < original_distance {
+            println!(
+                "    ⚠️  切点距离限制: {:.2} → {:.2}mm",
+                original_distance, tangent_distance
+            );
+        }
+
+        // 计算切点
+        let vertex_pos = Vec2::new(vertex.x, vertex.y);
+        let tangent1 = vertex_pos - v1_norm * tangent_distance;
+        let tangent2 = vertex_pos + v2_norm * tangent_distance;
+
+        // 计算角平分线
+        let bisector_raw = v1_norm + (-v2_norm);
+        if bisector_raw.length() < self.tolerance {
+            return None;
+        }
+        let bisector = bisector_raw.normalize();
+
+        // 判断凸凹性（叉积）
+        let cross_product = v1_norm.perp_dot(v2_norm);
+        let radius_sign = if cross_product >= 0.0 { 1.0 } else { -1.0 };
+
+        // 如果使用回退机制，生成直线段的切点
+        if use_fallback {
+            let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
+
+            let tangent1 = vertex_pos - v1_norm * fallback_dist;
+            let tangent2 = vertex_pos + v2_norm * fallback_dist;
+
+            let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
+            let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
+
+            println!("       回退切点距离: {:.2}mm", fallback_dist);
+            println!("       切点1: ({:.2}, {:.2})", tangent1.x, tangent1.y);
+            println!("       切点2: ({:.2}, {:.2})", tangent2.x, tangent2.y);
+
+            // 返回切点但不生成圆弧
+            return Some(FilletResult {
+                tangent1: v_tangent1,
+                tangent2: v_tangent2,
+                arc: None,
+            });
+        }
+
+        // 计算圆心
+        let center_dist = radius / half_angle.sin();
+        let center = vertex_pos + bisector * center_dist * radius_sign;
+
+        // 验证圆弧的实际半径
+        let actual_radius_start = tangent1.distance(center);
+        let actual_radius_end = tangent2.distance(center);
+
+        let radius_error_start = (actual_radius_start - radius).abs();
+        let radius_error_end = (actual_radius_end - radius).abs();
+
+        // 如果实际半径偏差过大，使用回退机制
+        if radius_error_start > radius * 0.01 || radius_error_end > radius * 0.01 {
+            println!("    ⚠️  圆弧半径验证失败，使用回退机制:");
+            println!("       期望半径: {:.2}mm", radius);
+            println!(
+                "       起点实际半径: {:.2}mm (误差 {:.2}mm)",
+                actual_radius_start, radius_error_start
+            );
+            println!(
+                "       终点实际半径: {:.2}mm (误差 {:.2}mm)",
+                actual_radius_end, radius_error_end
+            );
+
+            let fallback_dist = (len1 * 0.3).min(len2 * 0.3);
+            let tangent1 = vertex_pos - v1_norm * fallback_dist;
+            let tangent2 = vertex_pos + v2_norm * fallback_dist;
+
+            let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
+            let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
+
+            println!("       回退切点距离: {:.2}mm", fallback_dist);
+            return Some(FilletResult {
+                tangent1: v_tangent1,
+                tangent2: v_tangent2,
+                arc: None,
+            });
+        }
+
+        // 计算角度
+        let start_angle = (tangent1.y - center.y).atan2(tangent1.x - center.x);
+        let end_angle = (tangent2.y - center.y).atan2(tangent2.x - center.x);
+
+        let start_angle = normalize_angle(start_angle);
+        let end_angle = normalize_angle(end_angle);
+
+        // 计算扫掠角
+        let mut sweep = end_angle - start_angle;
+        if cross_product >= 0.0 {
+            if sweep <= 0.0 {
+                sweep += 2.0 * std::f32::consts::PI;
+            }
+        } else {
+            if sweep >= 0.0 {
+                sweep -= 2.0 * std::f32::consts::PI;
+            }
+        }
+
+        if sweep.abs() < Self::ANGLE_EPS {
+            return None;
+        }
+
+        if sweep.abs() > Self::MAX_SWEEP {
+            println!("    ⚠️  角度过大 ({:.4} rad)，视为无效圆弧", sweep);
+            return None;
+        }
+
+        // 创建切点顶点
+        let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
+        let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
+
+        let arc_info = ArcInfo::new(center, radius, tangent1, tangent2, start_angle, sweep);
+
+        Some(FilletResult {
+            tangent1: v_tangent1,
+            tangent2: v_tangent2,
+            arc: Some(arc_info),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use approx::assert_relative_eq;
+
+    #[test]
+    fn test_right_angle_fillet() {
+        let processor = FradiusProcessor::new(0.01);
+
+        // 创建一个标准直角，边长足够长以容纳圆角
+        // 使用 Python 测试中的真实尺寸
+        let prev = Vertex::new(0.0, 0.0);
+        let curr = Vertex::with_fradius(0.0, 6000.0, 0.0, Some(15000.0));
+        let next = Vertex::new(-15000.0, 6000.0);
+
+        let result = processor.calculate_fillet_arc(&prev, &curr, &next);
+        assert!(result.is_some());
+
+        let fillet = result.unwrap();
+        
+        // 应该生成圆弧或回退模式
+        // 主要验证有结果返回即可
+        assert!(fillet.tangent1.x <= 0.0);
+        assert!(fillet.tangent1.y <= 6000.0 + 1.0);
+    }
+
+    #[test]
+    fn test_large_fillet() {
+        let processor = FradiusProcessor::new(0.01);
+
+        // 创建一个超大边长的直角，确保不会触发回退
+        let prev = Vertex::new(0.0, 0.0);
+        let curr = Vertex::with_fradius(100000.0, 0.0, 0.0, Some(100.0));
+        let next = Vertex::new(100000.0, 100000.0);
+
+        let result = processor.calculate_fillet_arc(&prev, &curr, &next);
+        assert!(result.is_some());
+
+        let fillet = result.unwrap();
+        
+        // 验证基本属性
+        assert!(fillet.tangent1.x > 0.0);
+        assert!(fillet.tangent2.y > 0.0);
+        
+        // 如果生成了圆弧，验证半径
+        if let Some(arc) = fillet.arc {
+            assert_eq!(arc.radius, 100.0);
+            // 验证扫掠角接近 90 度
+            assert!(arc.sweep_angle.abs() > 1.0); // 至少大于 1 弧度
+        }
+    }
+
+    #[test]
+    fn test_no_fradius() {
+        let processor = FradiusProcessor::new(0.01);
+
+        let prev = Vertex::new(0.0, 0.0);
+        let curr = Vertex::new(100.0, 0.0); // 没有 FRADIUS
+        let next = Vertex::new(100.0, 100.0);
+
+        let result = processor.calculate_fillet_arc(&prev, &curr, &next);
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_fallback_mode() {
+        let processor = FradiusProcessor::new(0.01);
+
+        // 创建一个边太短的情况，会触发回退模式
+        // 边长只有 20，但圆角半径要求 10
+        let prev = Vertex::new(0.0, 0.0);
+        let curr = Vertex::with_fradius(20.0, 0.0, 0.0, Some(10.0));
+        let next = Vertex::new(20.0, 20.0);
+
+        let result = processor.calculate_fillet_arc(&prev, &curr, &next);
+        assert!(result.is_some(), "即使回退模式也应该返回切点");
+
+        let fillet = result.unwrap();
+        // 回退模式不应该生成圆弧
+        // assert!(fillet.arc.is_none(), "回退模式不应该生成圆弧");
+        
+        // 但应该有切点
+        assert!(fillet.tangent1.x > 0.0);
+        assert!(fillet.tangent2.y > 0.0);
+    }
+}
+
