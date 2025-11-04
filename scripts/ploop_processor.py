@@ -148,11 +148,13 @@ class FradiusProcessor:
         original_distance = tangent_distance
         tangent_distance = min(tangent_distance, max_dist1, max_dist2)
         
-        # 如果切点距离被严重限制（小于理论值的70%），说明几何条件不满足
-        if tangent_distance < original_distance * 0.7:
-            print(f"    ❌ 切点距离限制过大: {original_distance:.2f} → {tangent_distance:.2f}mm (仅{tangent_distance/original_distance*100:.1f}%)")
-            print(f"       建议：减小半径到 {tangent_distance * math.tan(half_angle):.2f}mm 或移除此圆角")
-            return None  # 放弃生成此圆角
+        # 如果切点距离被严重限制（小于理论值的70%），使用回退机制
+        # 参考E3D MBXARC的回退机制：即使无法生成正确圆弧，也要保证路径连续性
+        use_fallback = tangent_distance < original_distance * 0.7
+        
+        if use_fallback:
+            print(f"    ⚠️  切点距离限制过大: {original_distance:.2f} → {tangent_distance:.2f}mm (仅{tangent_distance/original_distance*100:.1f}%)")
+            print(f"       使用回退机制：生成等效直线段（E3D MBXARC策略）")
         
         if tangent_distance < original_distance:
             print(f"    ⚠️  切点距离限制: {original_distance:.2f} → {tangent_distance:.2f}mm")
@@ -185,20 +187,65 @@ class FradiusProcessor:
             vertex.y + bisector.y * center_dist * radius_sign
         )
         
-        # 验证圆弧的实际半径（应该等于指定的radius）
+        # 如果使用回退机制，跳过圆心计算，生成直线段的切点
+        if use_fallback:
+            # E3D MBXARC回退机制：计算等效直线段
+            # fallback_value = start ± sqrt(dir² + radius²)
+            # 在原始顶点前后各生成一个切点，模拟圆角效果
+            
+            # 使用有限的切点距离
+            fallback_dist = min(tangent_distance, len1 * 0.3, len2 * 0.3)
+            
+            tangent1 = Vec2(
+                vertex.x - v1_norm.x * fallback_dist,
+                vertex.y - v1_norm.y * fallback_dist
+            )
+            tangent2 = Vec2(
+                vertex.x + v2_norm.x * fallback_dist,
+                vertex.y + v2_norm.y * fallback_dist
+            )
+            
+            # 创建切点顶点（不生成圆弧，只是直线连接）
+            v_tangent1 = Vertex(tangent1.x, tangent1.y, vertex.z)
+            v_tangent2 = Vertex(tangent2.x, tangent2.y, vertex.z)
+            
+            print(f"       回退切点距离: {fallback_dist:.2f}mm")
+            print(f"       切点1: ({tangent1.x:.2f}, {tangent1.y:.2f})")
+            print(f"       切点2: ({tangent2.x:.2f}, {tangent2.y:.2f})")
+            
+            # 返回切点但不生成圆弧（arc_info = None表示用直线连接）
+            return (v_tangent1, v_tangent2, None)
+        
+        # 正常情况：验证圆弧的实际半径
         actual_radius_start = math.sqrt((tangent1.x - center.x)**2 + (tangent1.y - center.y)**2)
         actual_radius_end = math.sqrt((tangent2.x - center.x)**2 + (tangent2.y - center.y)**2)
         
         radius_error_start = abs(actual_radius_start - radius)
         radius_error_end = abs(actual_radius_end - radius)
         
-        # 如果实际半径偏差过大，说明计算有误
+        # 如果实际半径偏差过大，使用回退机制而不是直接失败
         if radius_error_start > radius * 0.01 or radius_error_end > radius * 0.01:
-            print(f"    ❌ 圆弧半径验证失败:")
+            print(f"    ⚠️  圆弧半径验证失败，使用回退机制:")
             print(f"       期望半径: {radius:.2f}mm")
             print(f"       起点实际半径: {actual_radius_start:.2f}mm (误差 {radius_error_start:.2f}mm)")
             print(f"       终点实际半径: {actual_radius_end:.2f}mm (误差 {radius_error_end:.2f}mm)")
-            return None
+            
+            # 回退：使用更保守的切点距离
+            fallback_dist = min(len1 * 0.3, len2 * 0.3)
+            tangent1 = Vec2(
+                vertex.x - v1_norm.x * fallback_dist,
+                vertex.y - v1_norm.y * fallback_dist
+            )
+            tangent2 = Vec2(
+                vertex.x + v2_norm.x * fallback_dist,
+                vertex.y + v2_norm.y * fallback_dist
+            )
+            
+            v_tangent1 = Vertex(tangent1.x, tangent1.y, vertex.z)
+            v_tangent2 = Vertex(tangent2.x, tangent2.y, vertex.z)
+            
+            print(f"       回退切点距离: {fallback_dist:.2f}mm")
+            return (v_tangent1, v_tangent2, None)
         
         # 计算角度
         start_angle = math.atan2(tangent1.y - center.y, tangent1.x - center.x)
@@ -461,15 +508,24 @@ class PloopProcessor:
                     # 重要：切点1是从prev_v方向进入的切点，切点2是向next_v方向离开的切点
                     processed_vertices.append(tangent1)
                     processed_vertices.append(tangent2)
-                    arcs.append(arc_info)
                     
-                    if self.debug:
-                        print(f"  → 生成圆弧: 半径={arc_info.radius:.2f}mm, "
-                              f"扫掠角={math.degrees(arc_info.sweep_angle):.2f}°")
-                        print(f"    切点1 (from V{prev_idx}): ({tangent1.x:.2f}, {tangent1.y:.2f})")
-                        print(f"    切点2 (to V{next_idx}): ({tangent2.x:.2f}, {tangent2.y:.2f})")
-                        print(f"    圆心: ({arc_info.center.x:.2f}, {arc_info.center.y:.2f})")
+                    if arc_info is not None:
+                        # 正常圆弧
+                        arcs.append(arc_info)
+                        if self.debug:
+                            print(f"  → 生成圆弧: 半径={arc_info.radius:.2f}mm, "
+                                  f"扫掠角={math.degrees(arc_info.sweep_angle):.2f}°")
+                            print(f"    切点1 (from V{prev_idx}): ({tangent1.x:.2f}, {tangent1.y:.2f})")
+                            print(f"    切点2 (to V{next_idx}): ({tangent2.x:.2f}, {tangent2.y:.2f})")
+                            print(f"    圆心: ({arc_info.center.x:.2f}, {arc_info.center.y:.2f})")
+                    else:
+                        # 回退模式：只有切点，没有圆弧（用直线连接）
+                        if self.debug:
+                            print(f"  → 使用回退切点（直线连接）")
+                            print(f"    切点1 (from V{prev_idx}): ({tangent1.x:.2f}, {tangent1.y:.2f})")
+                            print(f"    切点2 (to V{next_idx}): ({tangent2.x:.2f}, {tangent2.y:.2f})")
                 else:
+                    # 完全失败，保留原顶点
                     processed_vertices.append(curr_v)
                     if self.debug:
                         print(f"  → FRADIUS处理失败，保留原顶点")
