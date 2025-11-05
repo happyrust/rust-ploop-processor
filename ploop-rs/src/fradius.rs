@@ -75,23 +75,37 @@ impl FradiusProcessor {
         }
 
         // 计算切点距离
-        let tangent_distance = radius / half_angle.tan();
+        let tan_half_angle = half_angle.tan();
+        if tan_half_angle.abs() < self.tolerance {
+            return None;
+        }
+        let tangent_distance_raw = radius / tan_half_angle;
 
         // 防止圆角切点超出边长
         let max_dist1 = (len1 - self.tolerance).max(0.0);
         let max_dist2 = (len2 - self.tolerance).max(0.0);
-        let original_distance = tangent_distance;
-        let tangent_distance = tangent_distance.min(max_dist1).min(max_dist2);
+        let original_distance = tangent_distance_raw;
+        let tangent_distance = tangent_distance_raw.min(max_dist1).min(max_dist2);
+        let ratio = if original_distance <= self.tolerance {
+            1.0
+        } else {
+            tangent_distance / original_distance
+        };
 
-        // 如果切点距离被严重限制（小于理论值的70%），使用回退机制
-        let use_fallback = tangent_distance < original_distance * 0.7;
+        let mut effective_radius = radius;
+        if ratio < 0.999 {
+            effective_radius = tangent_distance * tan_half_angle;
+        }
+
+        // 如果切点距离被严重限制（小于理论值的20%），使用回退机制
+        let use_fallback = ratio < 0.2 || tangent_distance < self.tolerance;
 
         if use_fallback {
             println!(
                 "    ⚠️  切点距离限制过大: {:.2} → {:.2}mm (仅{:.1}%)",
                 original_distance,
                 tangent_distance,
-                tangent_distance / original_distance * 100.0
+                ratio * 100.0
             );
             println!("       使用回退机制：生成等效直线段（E3D MBXARC策略）");
         } else if tangent_distance < original_distance {
@@ -99,6 +113,12 @@ impl FradiusProcessor {
                 "    ⚠️  切点距离限制: {:.2} → {:.2}mm",
                 original_distance, tangent_distance
             );
+            if (radius - effective_radius).abs() > self.tolerance {
+                println!(
+                    "       调整圆角半径: {:.2}mm → {:.2}mm",
+                    radius, effective_radius
+                );
+            }
         }
 
         // 计算切点
@@ -106,15 +126,17 @@ impl FradiusProcessor {
         let tangent1 = vertex_pos - v1_norm * tangent_distance;
         let tangent2 = vertex_pos + v2_norm * tangent_distance;
 
-        // 计算角平分线
-        let bisector_raw = v1_norm + (-v2_norm);
+        // 计算角平分线（使用入射边的反向向量）
+        let in_dir = -v1_norm;
+        let out_dir = v2_norm;
+        let bisector_raw = in_dir + out_dir;
         if bisector_raw.length() < self.tolerance {
             return None;
         }
         let bisector = bisector_raw.normalize();
 
         // 判断凸凹性（叉积）
-        let cross_product = v1_norm.perp_dot(v2_norm);
+        let cross_product = in_dir.perp_dot(out_dir);
         let radius_sign = if cross_product >= 0.0 { 1.0 } else { -1.0 };
 
         // 如果使用回退机制，生成直线段的切点
@@ -140,20 +162,26 @@ impl FradiusProcessor {
         }
 
         // 计算圆心
-        let center_dist = radius / half_angle.sin();
+        let sin_half = half_angle.sin();
+        if sin_half.abs() < self.tolerance {
+            return None;
+        }
+        let center_dist = effective_radius / sin_half;
         let center = vertex_pos + bisector * center_dist * radius_sign;
 
         // 验证圆弧的实际半径
         let actual_radius_start = tangent1.distance(center);
         let actual_radius_end = tangent2.distance(center);
 
-        let radius_error_start = (actual_radius_start - radius).abs();
-        let radius_error_end = (actual_radius_end - radius).abs();
+        let radius_error_start = (actual_radius_start - effective_radius).abs();
+        let radius_error_end = (actual_radius_end - effective_radius).abs();
 
         // 如果实际半径偏差过大，使用回退机制
-        if radius_error_start > radius * 0.01 || radius_error_end > radius * 0.01 {
+        if radius_error_start > effective_radius * 0.01
+            || radius_error_end > effective_radius * 0.01
+        {
             println!("    ⚠️  圆弧半径验证失败，使用回退机制:");
-            println!("       期望半径: {:.2}mm", radius);
+            println!("       期望半径: {:.2}mm", effective_radius);
             println!(
                 "       起点实际半径: {:.2}mm (误差 {:.2}mm)",
                 actual_radius_start, radius_error_start
@@ -210,7 +238,14 @@ impl FradiusProcessor {
         let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
         let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
 
-        let arc_info = ArcInfo::new(center, radius, tangent1, tangent2, start_angle, sweep);
+        let arc_info = ArcInfo::new(
+            center,
+            effective_radius,
+            tangent1,
+            tangent2,
+            start_angle,
+            sweep,
+        );
 
         Some(FilletResult {
             tangent1: v_tangent1,

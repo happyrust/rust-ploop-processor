@@ -80,28 +80,34 @@ impl PloopProcessor {
         let mut fixed_vertices = vertices.to_vec();
         let mut conflicts_count = 0;
 
-        for i in 0..n {
-            let curr = &fixed_vertices[i];
+        let mut i = 0;
+        while i < n {
             let next_i = (i + 1) % n;
-            let next_v = &fixed_vertices[next_i];
-
-            if curr.has_fradius() && next_v.has_fradius() {
-                let edge_length = curr.distance_to(next_v);
-                let required = curr.fradius.unwrap() + next_v.fradius.unwrap();
+            if fixed_vertices[i].has_fradius() && fixed_vertices[next_i].has_fradius() {
+                let edge_length = fixed_vertices[i].distance_to(&fixed_vertices[next_i]);
+                let required =
+                    fixed_vertices[i].fradius.unwrap() + fixed_vertices[next_i].fradius.unwrap();
 
                 if edge_length < required {
                     let deficit = required - edge_length;
 
+                    if self.try_shrink_fradius_run(&mut fixed_vertices, i) {
+                        // 收缩成功后重新检查当前索引
+                        continue;
+                    }
+
                     // 计算夹角
                     let prev_i = (i + n - 1) % n;
-                    let prev_v = &fixed_vertices[prev_i];
+                    let prev_v = fixed_vertices[prev_i].clone();
+                    let curr_v = fixed_vertices[i].clone();
+                    let next_v = fixed_vertices[next_i].clone();
 
-                    let dx1 = curr.x - prev_v.x;
-                    let dy1 = curr.y - prev_v.y;
+                    let dx1 = curr_v.x - prev_v.x;
+                    let dy1 = curr_v.y - prev_v.y;
                     let len1 = (dx1 * dx1 + dy1 * dy1).sqrt();
 
-                    let dx2 = next_v.x - curr.x;
-                    let dy2 = next_v.y - curr.y;
+                    let dx2 = next_v.x - curr_v.x;
+                    let dy2 = next_v.y - curr_v.y;
                     let len2 = (dx2 * dx2 + dy2 * dy2).sqrt();
 
                     let angle_deg = if len1 > 0.01 && len2 > 0.01 {
@@ -133,7 +139,7 @@ impl PloopProcessor {
                     } else {
                         // 一般情况：自动调整半径
                         let scale = edge_length / required * 0.9;
-                        let new_r1 = curr.fradius.unwrap() * scale;
+                        let new_r1 = curr_v.fradius.unwrap() * scale;
                         let new_r2 = next_v.fradius.unwrap() * scale;
 
                         if self.debug {
@@ -147,7 +153,7 @@ impl PloopProcessor {
                             println!(
                                 "     V{}: {:.0}mm → {:.2}mm",
                                 i,
-                                curr.fradius.unwrap(),
+                                curr_v.fradius.unwrap(),
                                 new_r1
                             );
                             println!(
@@ -164,6 +170,8 @@ impl PloopProcessor {
                     conflicts_count += 1;
                 }
             }
+
+            i += 1;
         }
 
         if conflicts_count > 0 && self.debug {
@@ -171,6 +179,79 @@ impl PloopProcessor {
         }
 
         fixed_vertices
+    }
+
+    fn try_shrink_fradius_run(&self, vertices: &mut [Vertex], conflict_start: usize) -> bool {
+        let run = self.collect_fradius_run(vertices, conflict_start);
+        if run.len() < 2 {
+            return false;
+        }
+
+        let mut min_ratio = f32::INFINITY;
+        for pair in run.windows(2) {
+            let a = pair[0];
+            let b = pair[1];
+            let dist = vertices[a].distance_to(&vertices[b]);
+            let req = vertices[a].fradius.unwrap() + vertices[b].fradius.unwrap();
+            if req <= f32::EPSILON {
+                continue;
+            }
+            min_ratio = min_ratio.min(dist / req);
+        }
+
+        if !min_ratio.is_finite() || min_ratio >= 0.999 {
+            return false;
+        }
+
+        let safety = 0.9;
+        let scale = (min_ratio * safety).min(1.0);
+        if scale >= 0.999 {
+            return false;
+        }
+
+        if self.debug {
+            println!(
+                "\n🔧 检测到多段FRADIUS紧邻（索引 {:?}），将按照 {:.1}% 比例统一缩放",
+                run,
+                scale * 100.0
+            );
+        }
+
+        for &idx in &run {
+            if let Some(r) = vertices[idx].fradius {
+                vertices[idx].fradius = Some(r * scale);
+                if self.debug {
+                    println!("   V{}: {:.2}mm → {:.2}mm", idx, r, r * scale);
+                }
+            }
+        }
+
+        true
+    }
+
+    fn collect_fradius_run(&self, vertices: &[Vertex], start: usize) -> Vec<usize> {
+        let n = vertices.len();
+        if n == 0 || !vertices[start].has_fradius() {
+            return Vec::new();
+        }
+
+        let mut run = vec![start];
+
+        // 向前扩展（包含闭合情况）
+        let mut prev = (start + n - 1) % n;
+        while prev != start && vertices[prev].has_fradius() {
+            run.insert(0, prev);
+            prev = (prev + n - 1) % n;
+        }
+
+        // 向后扩展
+        let mut next = (start + 1) % n;
+        while next != start && vertices[next].has_fradius() {
+            run.push(next);
+            next = (next + 1) % n;
+        }
+
+        run
     }
 
     /// 处理 PLOOP，生成处理后的顶点和圆弧
@@ -404,5 +485,73 @@ mod tests {
         } else {
             panic!("expected colinear overlap category");
         }
+    }
+
+    #[test]
+    fn detect_and_fix_scales_consecutive_fradius_run() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![
+            Vertex::new(0.0, 0.0),
+            Vertex::new(0.0, 6000.0),
+            Vertex::with_fradius(-15000.0, 6000.0, 0.0, Some(15000.0)),
+            Vertex::new(-15000.0, 166020.0),
+            Vertex::with_fradius(-177850.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::new(-177850.0, 186320.0),
+            Vertex::new(-183850.0, 186320.0),
+            Vertex::with_fradius(-183850.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-213930.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-224700.0, 153520.0, 0.0, Some(15000.0)),
+            Vertex::new(-240300.0, 153520.0),
+            Vertex::new(-240300.0, 147520.0),
+            Vertex::with_fradius(-225300.0, 147520.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-225300.0, 5390.0, 0.0, Some(15000.0)),
+            Vertex::new(-247410.0, 5390.0),
+            Vertex::new(-247410.0, -610.0),
+        ];
+
+        let adjusted = processor.detect_and_fix_consecutive_fradius_conflicts(&vertices);
+
+        let expected = 7424.90;
+        for &idx in &[7usize, 8, 9] {
+            let r = adjusted[idx].fradius.expect("fradius expected");
+            assert!(r < 15000.0);
+            assert_relative_eq!(r, expected, epsilon = 5.0);
+        }
+    }
+
+    #[test]
+    fn process_generates_arc_for_cluster_entry() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![
+            Vertex::new(0.0, 0.0),
+            Vertex::new(0.0, 6000.0),
+            Vertex::with_fradius(-15000.0, 6000.0, 0.0, Some(15000.0)),
+            Vertex::new(-15000.0, 166020.0),
+            Vertex::with_fradius(-177850.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::new(-177850.0, 186320.0),
+            Vertex::new(-183850.0, 186320.0),
+            Vertex::with_fradius(-183850.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-213930.0, 166020.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-224700.0, 153520.0, 0.0, Some(15000.0)),
+            Vertex::new(-240300.0, 153520.0),
+            Vertex::new(-240300.0, 147520.0),
+            Vertex::with_fradius(-225300.0, 147520.0, 0.0, Some(15000.0)),
+            Vertex::with_fradius(-225300.0, 5390.0, 0.0, Some(15000.0)),
+            Vertex::new(-247410.0, 5390.0),
+            Vertex::new(-247410.0, -610.0),
+        ];
+
+        let (_processed, arcs) = processor.process_ploop(&vertices);
+
+        assert_eq!(arcs.len(), 5);
+        let entry_arc = arcs
+            .iter()
+            .find(|arc| (arc.center.x + 191_274.9).abs() < 2000.0)
+            .expect("expected scaled FRADIUS arc");
+        assert_relative_eq!(entry_arc.radius, 7424.90, epsilon = 5.0);
+        assert!(
+            arcs.iter().filter(|arc| arc.radius > 12000.0).count() >= 4,
+            "other FRADIUS arcs should remain large"
+        );
     }
 }

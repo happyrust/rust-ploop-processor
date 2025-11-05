@@ -108,17 +108,17 @@ pub struct FilletResult {
 3. 计算理论切点距离 d = radius / tan(half_angle)
   ↓
 4. 检查边长限制
-  ├─→ d > 70% 原始值？
-  │     ├─→ 是：继续正常流程
-  │     └─→ 否：使用回退机制（返回切点但无圆弧）
+  ├─→ 记录压缩比例 ratio = d_after / d_raw
+  │     ├─→ ratio < 0.2 或 d_after ≈ 0 → 直接触发回退（直线连接）
+  │     └─→ ratio < 1 时同步缩放有效半径 radius' = d_after * tan(half_angle)
   ↓
 5. 计算切点位置
   ↓
-6. 计算角平分线和圆心
+6. 计算角平分线和圆心（使用入射边的反向向量求平分线）
   ↓
 7. 验证圆弧半径
   ├─→ 误差 < 1%？
-  │     ├─→ 是：生成圆弧
+  │     ├─→ 是：生成圆弧（半径为 radius'）
   │     └─→ 否：使用回退机制
   ↓
 输出：FilletResult
@@ -131,7 +131,7 @@ pub struct FilletResult {
 2. 返回 `arc = None`
 3. 在轮廓中用直线连接两个切点
 
-这确保了路径的连续性，避免算法失败。
+这确保了路径的连续性，避免算法失败。若发生在连续 FRADIUS 簇中，`PloopProcessor` 会先统一压缩半径比率，再进入上述流程。
 
 ### 4. intersection.rs - 自相交检测模块
 
@@ -399,4 +399,3 @@ impl PyPloopProcessor {
    - [ ] Benchmark 套件
    - [ ] Fuzzing 测试
    - [ ] CI/CD 集成
-

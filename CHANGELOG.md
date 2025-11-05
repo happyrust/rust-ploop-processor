@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enhanced SVG coordinate table to display FRADIUS values with color coding
 - Modified parser to properly handle multiple PLOOP sections within a single file
 - 扩展 SET2D 相关分析文档（`docs/analysis/SET2D_Global_Repair_Mechanism_Analysis.md`、`docs/e3d/E3D_Set2d_Algorithm_Analysis.md`），补充阶段命名、调试字段与共线处理细节
+- `FradiusProcessor` 增强连续 FRADIUS 处理：批量缩放多段圆角并在切点受限时动态调整有效半径，避免过早退回直线方案
 - `PloopProcessor` 处理管线在执行几何修改前会运行 Set2dStage1 并暴露交点分类统计，CLI 报告同步输出该摘要
 
 ### Fixed
