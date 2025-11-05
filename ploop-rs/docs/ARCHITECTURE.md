@@ -173,6 +173,11 @@ pub struct FilletResult {
 ```
 输入：原始顶点列表
   ↓
+0. Set2dStage1 预分析
+   ├─→ 生成 `ClassifiedIntersection` 列表
+   ├─→ 统计内部交叉 / 端点接触 / 共线重叠
+   └─→ 结果写入 `ProcessResult.stage1_report`
+  ↓
 1. 连续 FRADIUS 冲突检测
    ├─→ V(i) 和 V(i+1) 都有 FRADIUS？
    │     ├─→ 边长 < 两圆角半径之和？
@@ -197,7 +202,8 @@ pub struct FilletResult {
     original_vertices,
     processed_vertices,
     arcs,
-    intersections
+    intersections,
+    stage1_report
 }
 ```
 
@@ -393,5 +399,4 @@ impl PyPloopProcessor {
    - [ ] Benchmark 套件
    - [ ] Fuzzing 测试
    - [ ] CI/CD 集成
-
 

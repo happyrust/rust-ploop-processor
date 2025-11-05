@@ -80,10 +80,7 @@ impl SvgGenerator {
             width, height
         ));
         svg.push_str("  <rect width=\"100%\" height=\"100%\" fill=\"white\"/>\n");
-        svg.push_str(&format!(
-            "  <!-- 缩放比例: 1:{:.2} -->\n",
-            1.0 / scale
-        ));
+        svg.push_str(&format!("  <!-- 缩放比例: 1:{:.2} -->\n", 1.0 / scale));
 
         // 绘制圆弧标注
         svg.push_str("  <!-- 圆弧标注 -->\n");
@@ -216,7 +213,13 @@ impl SvgGenerator {
     }
 
     /// 构建SVG路径
-    fn build_path<F>(&self, vertices: &[Vertex], arcs: &[ArcInfo], transform: &F, scale: f32) -> String
+    fn build_path<F>(
+        &self,
+        vertices: &[Vertex],
+        arcs: &[ArcInfo],
+        transform: &F,
+        scale: f32,
+    ) -> String
     where
         F: Fn(f32, f32) -> (f32, f32),
     {
@@ -299,12 +302,14 @@ impl SvgGenerator {
         let mut end_idx = None;
 
         for (i, v) in vertices.iter().enumerate() {
-            let dist_start = ((v.x - arc.start_point.x).powi(2) + (v.y - arc.start_point.y).powi(2)).sqrt();
+            let dist_start =
+                ((v.x - arc.start_point.x).powi(2) + (v.y - arc.start_point.y).powi(2)).sqrt();
             if dist_start < 0.1 {
                 start_idx = Some(i);
             }
 
-            let dist_end = ((v.x - arc.end_point.x).powi(2) + (v.y - arc.end_point.y).powi(2)).sqrt();
+            let dist_end =
+                ((v.x - arc.end_point.x).powi(2) + (v.y - arc.end_point.y).powi(2)).sqrt();
             if dist_end < 0.1 {
                 end_idx = Some(i);
             }
@@ -410,4 +415,3 @@ impl AnnotatedSvgGenerator {
         )
     }
 }
-

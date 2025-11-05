@@ -140,4 +140,3 @@ mod tests {
         assert!(bad_arc.validate_radius(0.1).is_err());
     }
 }
-

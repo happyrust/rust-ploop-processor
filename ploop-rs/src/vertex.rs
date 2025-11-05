@@ -98,4 +98,3 @@ mod tests {
         assert_eq!(v1.distance_to(&v2), 5.0);
     }
 }
-

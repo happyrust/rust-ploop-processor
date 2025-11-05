@@ -27,22 +27,16 @@ impl IntersectionDetector {
     }
 
     /// 检测两条线段是否相交
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `p1`, `p2` - 线段1的两个端点
     /// * `p3`, `p4` - 线段2的两个端点
-    /// 
+    ///
     /// # Returns
-    /// 
+    ///
     /// 返回交点坐标或 `None`
-    pub fn line_segments_intersect(
-        &self,
-        p1: Vec2,
-        p2: Vec2,
-        p3: Vec2,
-        p4: Vec2,
-    ) -> Option<Vec2> {
+    pub fn line_segments_intersect(&self, p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2) -> Option<Vec2> {
         let d1 = p2 - p1;
         let d2 = p4 - p3;
 
@@ -65,13 +59,13 @@ impl IntersectionDetector {
     }
 
     /// 检测所有边的相交情况
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `edges` - 边的列表，每条边由两个点表示
-    /// 
+    ///
     /// # Returns
-    /// 
+    ///
     /// 返回所有交点的列表
     pub fn detect_intersections(&self, edges: &[(Vec2, Vec2)]) -> Vec<Intersection> {
         let mut intersections = Vec::new();

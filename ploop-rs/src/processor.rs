@@ -1,7 +1,9 @@
 //! PLOOP 主处理器
 
-use crate::{ArcInfo, FradiusProcessor, IntersectionDetector, Vertex};
 use crate::intersection::Intersection;
+use crate::{
+    ArcInfo, FradiusProcessor, IntersectionDetector, Set2dStage1, Set2dStage1Report, Vertex,
+};
 use anyhow::{Context, Result};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
@@ -28,6 +30,8 @@ pub struct ProcessResult {
     pub arcs: Vec<ArcInfo>,
     /// 自相交点
     pub intersections: Vec<Intersection>,
+    /// Set2d 第一阶段的交点分类报告（基于原始顶点）
+    pub stage1_report: Set2dStage1Report,
 }
 
 /// PLOOP 主处理器
@@ -40,6 +44,8 @@ pub struct PloopProcessor {
     fradius_processor: FradiusProcessor,
     /// 自相交检测器
     intersection_detector: IntersectionDetector,
+    /// Set2d 第一阶段分析器
+    set2d_stage1: Set2dStage1,
 }
 
 impl PloopProcessor {
@@ -50,6 +56,7 @@ impl PloopProcessor {
             debug,
             fradius_processor: FradiusProcessor::new(tolerance),
             intersection_detector: IntersectionDetector::new(tolerance),
+            set2d_stage1: Set2dStage1::new(tolerance),
         }
     }
 
@@ -64,10 +71,7 @@ impl PloopProcessor {
     }
 
     /// 检测并修复连续 FRADIUS 冲突
-    fn detect_and_fix_consecutive_fradius_conflicts(
-        &self,
-        vertices: &[Vertex],
-    ) -> Vec<Vertex> {
+    fn detect_and_fix_consecutive_fradius_conflicts(&self, vertices: &[Vertex]) -> Vec<Vertex> {
         if vertices.len() < 3 {
             return vertices.to_vec();
         }
@@ -123,10 +127,7 @@ impl PloopProcessor {
                                 edge_length, required, deficit
                             );
                             println!("   夹角: {:.1}° (极端角度)", angle_deg);
-                            println!(
-                                "   策略: 移除V{}的FRADIUS，保留V{}的FRADIUS",
-                                next_i, i
-                            );
+                            println!("   策略: 移除V{}的FRADIUS，保留V{}的FRADIUS", next_i, i);
                         }
                         fixed_vertices[next_i].fradius = None;
                     } else {
@@ -202,13 +203,13 @@ impl PloopProcessor {
             }
 
             if curr_v.has_fradius() {
-                if let Some(result) =
-                    self.fradius_processor
-                        .calculate_fillet_arc(prev_v, curr_v, next_v)
+                if let Some(result) = self
+                    .fradius_processor
+                    .calculate_fillet_arc(prev_v, curr_v, next_v)
                 {
                     let tangent1 = result.tangent1.clone();
                     let tangent2 = result.tangent2.clone();
-                    
+
                     if let Some(arc_info) = result.arc {
                         arcs.push(arc_info.clone());
                         if self.debug {
@@ -219,15 +220,11 @@ impl PloopProcessor {
                             );
                             println!(
                                 "    切点1 (from V{}): ({:.2}, {:.2})",
-                                prev_idx,
-                                tangent1.x,
-                                tangent1.y
+                                prev_idx, tangent1.x, tangent1.y
                             );
                             println!(
                                 "    切点2 (to V{}): ({:.2}, {:.2})",
-                                next_idx,
-                                tangent2.x,
-                                tangent2.y
+                                next_idx, tangent2.x, tangent2.y
                             );
                             println!(
                                 "    圆心: ({:.2}, {:.2})",
@@ -239,19 +236,15 @@ impl PloopProcessor {
                             println!("  → 使用回退切点（直线连接）");
                             println!(
                                 "    切点1 (from V{}): ({:.2}, {:.2})",
-                                prev_idx,
-                                tangent1.x,
-                                tangent1.y
+                                prev_idx, tangent1.x, tangent1.y
                             );
                             println!(
                                 "    切点2 (to V{}): ({:.2}, {:.2})",
-                                next_idx,
-                                tangent2.x,
-                                tangent2.y
+                                next_idx, tangent2.x, tangent2.y
                             );
                         }
                     }
-                    
+
                     processed_vertices.push(tangent1);
                     processed_vertices.push(tangent2);
                 } else {
@@ -309,11 +302,7 @@ impl PloopProcessor {
             if dist >= threshold {
                 merged.push(v_curr.clone());
             } else if self.debug {
-                println!(
-                    "  合并重复顶点: [{}]和距离={:.4}mm",
-                    merged.len() - 1,
-                    dist
-                );
+                println!("  合并重复顶点: [{}]和距离={:.4}mm", merged.len() - 1, dist);
             }
         }
 
@@ -327,6 +316,28 @@ impl PloopProcessor {
             println!(
                 "FRADIUS顶点数: {}",
                 vertices.iter().filter(|v| v.has_fradius()).count()
+            );
+        }
+
+        let stage1_report = self.set2d_stage1.analyze_vertices(&vertices);
+
+        if self.debug && !stage1_report.is_empty() {
+            let total = stage1_report.len();
+            let colinear = stage1_report
+                .classifications
+                .iter()
+                .filter(|c| matches!(c.category, crate::IntersectionCategory::ColinearOverlap(_)))
+                .count();
+            let endpoint = stage1_report
+                .classifications
+                .iter()
+                .filter(|c| matches!(c.category, crate::IntersectionCategory::EndpointTouch(_)))
+                .count();
+            let proper = total - colinear - endpoint;
+
+            println!(
+                "\n[Set2dStage1] 发现 {} 条交互记录：内部交叉 {}，端点接触 {}，共线重叠 {}",
+                total, proper, endpoint, colinear
             );
         }
 
@@ -348,7 +359,50 @@ impl PloopProcessor {
             processed_vertices,
             arcs,
             intersections,
+            stage1_report,
         }
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use approx::assert_relative_eq;
+
+    fn v(x: f32, y: f32) -> Vertex {
+        Vertex::with_fradius(x, y, 0.0, None)
+    }
+
+    #[test]
+    fn stage1_report_exposes_proper_crossing() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![v(0.0, 0.0), v(2.0, 2.0), v(0.0, 2.0), v(2.0, 0.0)];
+
+        let result = processor.process(vertices);
+        assert_eq!(result.stage1_report.len(), 1);
+
+        match &result.stage1_report.classifications[0].category {
+            crate::IntersectionCategory::ProperCrossing { point } => {
+                assert_relative_eq!(point.x, 1.0, epsilon = 1e-3);
+                assert_relative_eq!(point.y, 1.0, epsilon = 1e-3);
+            }
+            other => panic!("unexpected category: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn stage1_report_tracks_colinear_overlap() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![v(0.0, 0.0), v(4.0, 0.0), v(2.0, 0.0), v(2.0, 3.0)];
+
+        let result = processor.process(vertices);
+        let overlaps: Vec<_> = result.stage1_report.colinear_overlaps().collect();
+        assert_eq!(overlaps.len(), 1);
+        if let crate::IntersectionCategory::ColinearOverlap(segment) = &overlaps[0].category {
+            assert_relative_eq!(segment.start.x, 2.0, epsilon = 1e-3);
+            assert_relative_eq!(segment.end.x, 4.0, epsilon = 1e-3);
+        } else {
+            panic!("expected colinear overlap category");
+        }
+    }
+}

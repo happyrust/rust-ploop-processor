@@ -101,7 +101,11 @@ impl Set2dStage1 {
         }
 
         let mut edges = Vec::with_capacity(vertices.len());
-        for window in vertices.iter().zip(vertices.iter().cycle().skip(1)).take(vertices.len()) {
+        for window in vertices
+            .iter()
+            .zip(vertices.iter().cycle().skip(1))
+            .take(vertices.len())
+        {
             let (curr, next) = window;
             edges.push((curr.to_vec2(), next.to_vec2()));
         }
@@ -125,9 +129,7 @@ impl Set2dStage1 {
             for j in (i + 1)..len {
                 if self.edges_are_adjacent(i, j, len, is_closed) {
                     if j == i + 1 || (is_closed && i == 0 && j == len - 1) {
-                        if let Some(overlap) =
-                            self.detect_colinear_overlap(edges[i], edges[j])
-                        {
+                        if let Some(overlap) = self.detect_colinear_overlap(edges[i], edges[j]) {
                             classifications.push(ClassifiedIntersection {
                                 edge1: i,
                                 edge2: j,
@@ -227,12 +229,7 @@ impl Set2dStage1 {
             })
     }
 
-    fn identify_endpoint(
-        &self,
-        point: Vec2,
-        start: Vec2,
-        end: Vec2,
-    ) -> Option<EndpointPosition> {
+    fn identify_endpoint(&self, point: Vec2, start: Vec2, end: Vec2) -> Option<EndpointPosition> {
         if point.distance(start) <= self.tolerance {
             Some(EndpointPosition::Start)
         } else if point.distance(end) <= self.tolerance {
@@ -289,18 +286,12 @@ impl Set2dStage1 {
         }
     }
 
-    fn detect_colinear_touch(
-        &self,
-        edge1: (Vec2, Vec2),
-        edge2: (Vec2, Vec2),
-    ) -> Option<Vec2> {
+    fn detect_colinear_touch(&self, edge1: (Vec2, Vec2), edge2: (Vec2, Vec2)) -> Option<Vec2> {
         let (p1, p2) = edge1;
         let (p3, p4) = edge2;
 
         for &candidate in &[p1, p2, p3, p4] {
-            if self.point_on_segment(candidate, edge1)
-                && self.point_on_segment(candidate, edge2)
-            {
+            if self.point_on_segment(candidate, edge1) && self.point_on_segment(candidate, edge2) {
                 return Some(candidate);
             }
         }
@@ -316,10 +307,7 @@ impl Set2dStage1 {
         let min_y = start.y.min(end.y) - self.tolerance;
         let max_y = start.y.max(end.y) + self.tolerance;
 
-        point.x >= min_x
-            && point.x <= max_x
-            && point.y >= min_y
-            && point.y <= max_y
+        point.x >= min_x && point.x <= max_x && point.y >= min_y && point.y <= max_y
     }
 }
 

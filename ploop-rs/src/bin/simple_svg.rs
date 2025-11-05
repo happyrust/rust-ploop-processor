@@ -1,7 +1,7 @@
 //! 简化版SVG生成 - 对应 simple_svg_test.py
 
 use anyhow::Result;
-use ploop_rs::{PloopProcessor, SvgGenerator};
+use ploop_rs::{IntersectionCategory, PloopProcessor, SvgGenerator};
 use std::env;
 
 fn main() -> Result<()> {
@@ -33,6 +33,23 @@ fn main() -> Result<()> {
 
     println!("处理后顶点: {}", result.processed_vertices.len());
     println!("圆弧数: {}\n", result.arcs.len());
+    if result.stage1_report.len() > 0 {
+        let colinear = result.stage1_report.colinear_overlaps().count();
+        let endpoint = result
+            .stage1_report
+            .classifications
+            .iter()
+            .filter(|c| matches!(c.category, IntersectionCategory::EndpointTouch(_)))
+            .count();
+        let proper = result.stage1_report.len() - colinear - endpoint;
+        println!(
+            "Set2dStage1: 总记录 {}，交叉 {}，端点 {}，共线 {}\n",
+            result.stage1_report.len(),
+            proper,
+            endpoint,
+            colinear
+        );
+    }
 
     // 生成简化SVG
     let svg_gen = SvgGenerator::default();
@@ -54,4 +71,3 @@ fn main() -> Result<()> {
 
     Ok(())
 }
-

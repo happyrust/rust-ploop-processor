@@ -130,8 +130,7 @@ fn main() -> Result<()> {
     let report_file = if args.len() >= 2 {
         args[1].clone()
     } else {
-        "rust-ploop-processor/test_data/rust_results/ploop_FLOOR_1762197834_report.json"
-            .to_string()
+        "rust-ploop-processor/test_data/rust_results/ploop_FLOOR_1762197834_report.json".to_string()
     };
 
     let file = File::open(&report_file)?;
@@ -161,4 +160,3 @@ fn main() -> Result<()> {
 
     Ok(())
 }
-

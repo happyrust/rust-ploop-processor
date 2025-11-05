@@ -1,25 +1,25 @@
 //! PLOOP Processor - Rust Implementation
-//! 
+//!
 //! 支持 FRADIUS 圆角处理和 Set2d 自相交检测
 
-pub mod vertex;
 pub mod arc;
 pub mod fradius;
 pub mod intersection;
 pub mod processor;
-pub mod svg;
 pub mod set2d;
+pub mod svg;
+pub mod vertex;
 
-pub use vertex::Vertex;
 pub use arc::ArcInfo;
 pub use fradius::FradiusProcessor;
 pub use intersection::IntersectionDetector;
 pub use processor::PloopProcessor;
-pub use svg::{SvgGenerator, AnnotatedSvgGenerator};
 pub use set2d::{
     ClassifiedIntersection, EndpointContact, EndpointPosition, IntersectionCategory,
     OverlapSegment, Set2dStage1, Set2dStage1Report,
 };
+pub use svg::{AnnotatedSvgGenerator, SvgGenerator};
+pub use vertex::Vertex;
 
 /// 默认容差值
 pub const DEFAULT_TOLERANCE: f32 = 0.01;
