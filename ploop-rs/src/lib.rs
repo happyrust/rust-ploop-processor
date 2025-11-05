@@ -11,9 +11,9 @@ pub mod svg;
 pub mod vertex;
 
 pub use arc::ArcInfo;
-pub use fradius::FradiusProcessor;
+pub use fradius::{FallbackReason, FilletResult, FilletTelemetry, FradiusProcessor};
 pub use intersection::IntersectionDetector;
-pub use processor::PloopProcessor;
+pub use processor::{FradiusReport, PloopProcessor};
 pub use set2d::{
     ClassifiedIntersection, EndpointContact, EndpointPosition, IntersectionCategory,
     OverlapSegment, Set2dStage1, Set2dStage1Report,

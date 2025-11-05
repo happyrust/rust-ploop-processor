@@ -1,6 +1,9 @@
 //! PLOOP 主处理器
 
-use crate::intersection::Intersection;
+use crate::{
+    fradius::{FilletResult, FilletTelemetry},
+    intersection::Intersection,
+};
 use crate::{
     ArcInfo, FradiusProcessor, IntersectionDetector, Set2dStage1, Set2dStage1Report, Vertex,
 };
@@ -32,6 +35,8 @@ pub struct ProcessResult {
     pub intersections: Vec<Intersection>,
     /// Set2d 第一阶段的交点分类报告（基于原始顶点）
     pub stage1_report: Set2dStage1Report,
+    /// FRADIUS 计算过程记录
+    pub fradius_reports: Vec<FradiusReport>,
 }
 
 /// PLOOP 主处理器
@@ -46,6 +51,12 @@ pub struct PloopProcessor {
     intersection_detector: IntersectionDetector,
     /// Set2d 第一阶段分析器
     set2d_stage1: Set2dStage1,
+}
+
+#[derive(Debug, Clone)]
+pub struct FradiusReport {
+    pub vertex_index: usize,
+    pub telemetry: FilletTelemetry,
 }
 
 impl PloopProcessor {
@@ -255,9 +266,12 @@ impl PloopProcessor {
     }
 
     /// 处理 PLOOP，生成处理后的顶点和圆弧
-    pub fn process_ploop(&self, vertices: &[Vertex]) -> (Vec<Vertex>, Vec<ArcInfo>) {
+    pub fn process_ploop(
+        &self,
+        vertices: &[Vertex],
+    ) -> (Vec<Vertex>, Vec<ArcInfo>, Vec<FradiusReport>) {
         if vertices.len() < 3 {
-            return (vertices.to_vec(), Vec::new());
+            return (vertices.to_vec(), Vec::new(), Vec::new());
         }
 
         // 预处理：修复连续 FRADIUS 冲突
@@ -265,6 +279,7 @@ impl PloopProcessor {
 
         let mut processed_vertices = Vec::new();
         let mut arcs = Vec::new();
+        let mut fradius_reports = Vec::new();
 
         let n = vertices.len();
 
@@ -288,10 +303,19 @@ impl PloopProcessor {
                     .fradius_processor
                     .calculate_fillet_arc(prev_v, curr_v, next_v)
                 {
-                    let tangent1 = result.tangent1.clone();
-                    let tangent2 = result.tangent2.clone();
+                    let FilletResult {
+                        tangent1,
+                        tangent2,
+                        arc,
+                        telemetry,
+                    } = result;
 
-                    if let Some(arc_info) = result.arc {
+                    fradius_reports.push(FradiusReport {
+                        vertex_index: i,
+                        telemetry: telemetry.clone(),
+                    });
+
+                    if let Some(ref arc_info) = arc {
                         arcs.push(arc_info.clone());
                         if self.debug {
                             println!(
@@ -312,17 +336,18 @@ impl PloopProcessor {
                                 arc_info.center.x, arc_info.center.y
                             );
                         }
-                    } else {
-                        if self.debug {
-                            println!("  → 使用回退切点（直线连接）");
-                            println!(
-                                "    切点1 (from V{}): ({:.2}, {:.2})",
-                                prev_idx, tangent1.x, tangent1.y
-                            );
-                            println!(
-                                "    切点2 (to V{}): ({:.2}, {:.2})",
-                                next_idx, tangent2.x, tangent2.y
-                            );
+                    } else if self.debug {
+                        println!("  → 使用回退切点（直线连接）");
+                        println!(
+                            "    切点1 (from V{}): ({:.2}, {:.2})",
+                            prev_idx, tangent1.x, tangent1.y
+                        );
+                        println!(
+                            "    切点2 (to V{}): ({:.2}, {:.2})",
+                            next_idx, tangent2.x, tangent2.y
+                        );
+                        if let Some(reason) = telemetry.fallback_reason {
+                            println!("    回退原因: {:?}", reason);
                         }
                     }
 
@@ -339,7 +364,7 @@ impl PloopProcessor {
             }
         }
 
-        (processed_vertices, arcs)
+        (processed_vertices, arcs, fradius_reports)
     }
 
     /// 检查自相交
@@ -422,7 +447,7 @@ impl PloopProcessor {
             );
         }
 
-        let (mut processed_vertices, arcs) = self.process_ploop(&vertices);
+        let (mut processed_vertices, arcs, fradius_reports) = self.process_ploop(&vertices);
 
         if self.debug {
             println!("\n处理后顶点数: {}", processed_vertices.len());
@@ -441,6 +466,7 @@ impl PloopProcessor {
             arcs,
             intersections,
             stage1_report,
+            fradius_reports,
         }
     }
 }
@@ -541,7 +567,7 @@ mod tests {
             Vertex::new(-247410.0, -610.0),
         ];
 
-        let (_processed, arcs) = processor.process_ploop(&vertices);
+        let (_processed, arcs, reports) = processor.process_ploop(&vertices);
 
         assert_eq!(arcs.len(), 5);
         let entry_arc = arcs
@@ -552,6 +578,14 @@ mod tests {
         assert!(
             arcs.iter().filter(|arc| arc.radius > 12000.0).count() >= 4,
             "other FRADIUS arcs should remain large"
+        );
+        assert!(
+            reports
+                .iter()
+                .filter(|r| r.telemetry.fallback_reason.is_some())
+                .count()
+                >= 2,
+            "V9/V10 仍应记录回退原因"
         );
     }
 }

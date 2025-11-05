@@ -17,6 +17,25 @@ pub struct FilletResult {
     pub tangent2: Vertex,
     /// 圆弧信息（如果是回退模式则为 None）
     pub arc: Option<ArcInfo>,
+    /// 计算过程的调试信息
+    pub telemetry: FilletTelemetry,
+}
+
+/// 圆角计算的调试信息
+#[derive(Debug, Clone)]
+pub struct FilletTelemetry {
+    pub requested_radius: f32,
+    pub effective_radius: f32,
+    pub tangent_distance_raw: f32,
+    pub tangent_distance: f32,
+    pub ratio: f32,
+    pub fallback_reason: Option<FallbackReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FallbackReason {
+    TangentLimit,
+    RadiusValidation,
 }
 
 impl FradiusProcessor {
@@ -100,6 +119,15 @@ impl FradiusProcessor {
         // 如果切点距离被严重限制（小于理论值的20%），使用回退机制
         let use_fallback = ratio < 0.2 || tangent_distance < self.tolerance;
 
+        let mut telemetry = FilletTelemetry {
+            requested_radius: radius,
+            effective_radius,
+            tangent_distance_raw: original_distance,
+            tangent_distance,
+            ratio,
+            fallback_reason: None,
+        };
+
         if use_fallback {
             println!(
                 "    ⚠️  切点距离限制过大: {:.2} → {:.2}mm (仅{:.1}%)",
@@ -153,11 +181,16 @@ impl FradiusProcessor {
             println!("       切点1: ({:.2}, {:.2})", tangent1.x, tangent1.y);
             println!("       切点2: ({:.2}, {:.2})", tangent2.x, tangent2.y);
 
+            telemetry.fallback_reason = Some(FallbackReason::TangentLimit);
+            telemetry.tangent_distance = fallback_dist;
+            telemetry.effective_radius = fallback_dist * tan_half_angle;
+
             // 返回切点但不生成圆弧
             return Some(FilletResult {
                 tangent1: v_tangent1,
                 tangent2: v_tangent2,
                 arc: None,
+                telemetry,
             });
         }
 
@@ -199,10 +232,14 @@ impl FradiusProcessor {
             let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
 
             println!("       回退切点距离: {:.2}mm", fallback_dist);
+            telemetry.fallback_reason = Some(FallbackReason::RadiusValidation);
+            telemetry.tangent_distance = fallback_dist;
+            telemetry.effective_radius = fallback_dist * tan_half_angle;
             return Some(FilletResult {
                 tangent1: v_tangent1,
                 tangent2: v_tangent2,
                 arc: None,
+                telemetry,
             });
         }
 
@@ -251,6 +288,7 @@ impl FradiusProcessor {
             tangent1: v_tangent1,
             tangent2: v_tangent2,
             arc: Some(arc_info),
+            telemetry,
         })
     }
 }

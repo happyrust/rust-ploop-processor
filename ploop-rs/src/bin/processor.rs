@@ -1,7 +1,11 @@
 //! PLOOP 主处理器 - 对应 ploop_processor.py
 
 use anyhow::Result;
-use ploop_rs::{EndpointPosition, IntersectionCategory, PloopProcessor, SvgGenerator};
+use ploop_rs::{
+    EndpointPosition, FallbackReason, IntersectionCategory, PloopProcessor, SvgGenerator,
+};
+use serde_json;
+use std::{collections::HashMap, env, fs::File, io::Write, path::Path};
 
 fn endpoint_pos_str(pos: EndpointPosition) -> &'static str {
     match pos {
@@ -9,11 +13,13 @@ fn endpoint_pos_str(pos: EndpointPosition) -> &'static str {
         EndpointPosition::End => "end",
     }
 }
-use serde_json;
-use std::env;
-use std::fs::File;
-use std::io::Write;
-use std::path::Path;
+
+fn fallback_reason_str(reason: FallbackReason) -> &'static str {
+    match reason {
+        FallbackReason::TangentLimit => "tangent_limit",
+        FallbackReason::RadiusValidation => "radius_validation",
+    }
+}
 
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
@@ -82,6 +88,22 @@ fn main() -> Result<()> {
         );
     }
 
+    let mut fallback_counts: HashMap<&'static str, usize> = HashMap::new();
+    for report in &result.fradius_reports {
+        if let Some(reason) = report.telemetry.fallback_reason {
+            *fallback_counts
+                .entry(fallback_reason_str(reason))
+                .or_default() += 1;
+        }
+    }
+    if !fallback_counts.is_empty() {
+        let total: usize = fallback_counts.values().sum();
+        println!("FRADIUS 回退: 总数 {}", total);
+        for (reason, count) in fallback_counts.iter() {
+            println!("  - {}: {}", reason, count);
+        }
+    }
+
     // 生成 SVG
     let svg_gen = SvgGenerator::default();
     svg_gen.generate(
@@ -106,6 +128,10 @@ fn main() -> Result<()> {
                 "proper_crossing": stage1_proper,
                 "endpoint_touch": stage1_endpoint,
                 "colinear_overlap": stage1_colinear
+            },
+            "fradius_fallbacks": {
+                "total": fallback_counts.values().sum::<usize>(),
+                "by_reason": fallback_counts
             }
         },
         "original_vertices": result.original_vertices,
@@ -154,6 +180,17 @@ fn main() -> Result<()> {
                     }
                 }),
             }
+        }).collect::<Vec<_>>(),
+        "fradius_reports": result.fradius_reports.iter().map(|report| {
+            serde_json::json!({
+                "vertex_index": report.vertex_index,
+                "requested_radius": report.telemetry.requested_radius,
+                "effective_radius": report.telemetry.effective_radius,
+                "tangent_distance_raw": report.telemetry.tangent_distance_raw,
+                "tangent_distance": report.telemetry.tangent_distance,
+                "ratio": report.telemetry.ratio,
+                "fallback_reason": report.telemetry.fallback_reason.map(fallback_reason_str)
+            })
         }).collect::<Vec<_>>()
     });
 
