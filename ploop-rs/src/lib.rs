@@ -8,6 +8,7 @@ pub mod fradius;
 pub mod intersection;
 pub mod processor;
 pub mod svg;
+pub mod set2d;
 
 pub use vertex::Vertex;
 pub use arc::ArcInfo;
@@ -15,6 +16,10 @@ pub use fradius::FradiusProcessor;
 pub use intersection::IntersectionDetector;
 pub use processor::PloopProcessor;
 pub use svg::{SvgGenerator, AnnotatedSvgGenerator};
+pub use set2d::{
+    ClassifiedIntersection, EndpointContact, EndpointPosition, IntersectionCategory,
+    OverlapSegment, Set2dStage1, Set2dStage1Report,
+};
 
 /// 默认容差值
 pub const DEFAULT_TOLERANCE: f32 = 0.01;

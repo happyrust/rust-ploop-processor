@@ -3,6 +3,7 @@
 use glam::Vec2;
 
 /// 自相交检测器
+#[derive(Debug, Clone)]
 pub struct IntersectionDetector {
     /// 容差
     pub tolerance: f32,
@@ -150,4 +151,3 @@ mod tests {
         assert!(result.is_none());
     }
 }
-
