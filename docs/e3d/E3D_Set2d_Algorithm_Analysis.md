@@ -96,30 +96,29 @@ flowchart TD
 ### 4. 后处理阶段（关键差异）
 
 #### 4.1 交点处理
-- **PostInt**: 初步处理交点信息
+- **PostInt**: 入口位于 `Set2d_core` 的 `0x1078C520`，伴随调试字符串 `In SET2D:: post intersect`（`0x10AA7D50`）。该阶段调用 `Set2d_SetIntersectionField`（`0x10784030`）把 `Set2dIntersect` 采集的交点写入一个“每 5 项为一组”的数组；伴随的 `Set2d_GetIntersectionField`（`0x10783FD0`）按同样的分块规则回读数据。逆向可见 `sub_107839D0` 返回的上下文在偏移 `+48/+52` 处保存 `std::vector` 的 begin/end 指针，`(*edge_index - 1) / 5` 的计算直接确认了该数据块的宽度。
+- 调试计数 `dword_14643360 / 14643374 / 14643370` 控制是否通过 `for_write_seq_lis` / `for_write_seq_lis_xmit` 把交点表写入 spool；在 IDA 中可以看到 `Set2d_DumpIntersectionTable` 与上述计数配合生成 `"set2d---intersections done"` 相关日志。
+- 输出的 5 元记录按照 `[segment_id, partner_id, flags, loop_hint, payload]` 的模式排列；位运算（例如 `flags & 0x8000` 或 `flags & 0x300`）在后续 `post colinear` 阶段被大量使用，用于区分控制块、方向以及边界状态。
 
 #### 4.2 共线处理（E3D特有）
-- **PostCol**: 共线情况的预处理
-- **ColinearC**: 检测共线段的中心点
-- **ColinearM**: 合并共线段
+- **post colinear chop** 对应 `sub_10786456`（`0x10786456`）。函数以 5 个整型为步长扫描交点表，`flags & 0x8000` 判定是否遇到控制记录，`flags & 0x300` 则区分主客边。发生命中时会把当前段下推到 `sub_1078606C` 维护的工作栈，必要时复位 `dword_14643080` 为 `-1_000_000` 以表示“待修复”。
+- 同一阶段在启用调试计数时会调用 `sub_10777FAC`、`sub_100D8140` 与 `sub_1077DC20` 三套例程，将 chop 结果写入 spool buffer（字符串 `"set2d---colinear chopped"` / `"set2d---colinear merged"` 均位于 `0x10AA7DA8` 及附近）。
+- **post colinear merge** 由 `sub_10786928` 处理。该函数把 chop 阶段得到的碎片重新扫描，调用 `sub_10783CB0` 组装连续区间，再通过多轮 `sub_1078606C` / `sub_10788B7E` 合并、打断重叠段。循环结束时，再次触发 spool 输出，保证共线段被规整成互不重叠的转折点序列。
 
 #### 4.3 标准化处理
-- **PostNor**: 标准化交点和段的表示
-- **PostKni**: 处理结点（knots）情况
+- **PostNor** 会把经过 chop/merge 的记录重新写回 5 元数组，并同步更新 `Set2d_GetIntersectionField` 暴露的索引。逆向可见其内部使用 `sub_10783CB0` 对应的读取接口，确保每个邻接表条目按顺序存储。
+- **PostKni**（`In SET2D:: post knitting`，字符串地址 `0x10AA7E40`）通过 `sub_10794448` 构造“编织”后的拓扑：函数在进入时同样受三颗调试计数控制，随后不断从交点表读取条目，建立“进入/离开”结点链表，并在需要时调用 `sub_10794448` 内部的 `sub_10783CB0`、`sub_1078606C`、`sub_10788B7E` 等子例程拆分或合并孤立段，使 knot 形成双向链结构。
 
 ### 5. 循环处理阶段
-- **LoopsTidi**: 整理和清理循环结构
-- **InnersSor**: 对内环进行排序
-- **LoopsDele**: 删除无效或冗余的循环
+- **LoopsTidi** 入口在 `0x1078A25A`，会遍历 spool 出来的 loop 列表，利用 `MBXADD/MBXPOI` 生成的包围盒信息计算容差，并检测各环首尾差距。若差值超标，则针对标记 `FR` 但在 `MBXARC/MBXSAN` 失败的顶点触发 fallback（`sqrt(dir² + radius²)`），必要时强制补入闭合段。
+- **InnersSor** 与 **LoopsDele** 紧随其后（字符串 `"In SET2D:: post inners-sort"` / `"In SET2D:: post loop delete"` 位于 `0x10AA7E90`、`0x10AA7EC4`），通过 `sub_1077F87E`、`sub_1077F3B0` 等函数把内环按照包围盒面积排序，并清理面积过小或与外环冲突的 loop。调试日志 `"set2d---inners sorted"`、`"set2d---loops deleted"` 用于确认阶段完成。
 
 ### 6. 边缘处理阶段
-- **EdgesTidi**: 整理边缘信息
-- **Straights**: 处理直线段的特殊情况
+- **post edge tidy** 由 `sub_1079FD2E` 驱动。该函数多次调用 `Set2d_GetIntersectionField` 读取 5 元记录，以 `flags` 字段的 `0x30/0xC0` 位区分两端邻接关系，`0x8000` 位标记处理状态。针对尚未闭合的边，函数会沿 `(*id + 3)` / `(*id + 4)` 的邻接链遍历，若过程中遇到负索引或 `dword_14643400` 被置位则视为失败；成功时把起止节点重新写回并 OR 上 `0x8000`，表示已整理。根据 `flags` 的不同组合，算法选择调用 `sub_107A1F32`（双向修复）或 `sub_107A32EA`（单向回写），从而在交点表内同步更新新旧边的索引。调试开关 `dword_14643360/74/70` 仍然决定是否通过 `for_write_seq_lis`/`sub_100D8140` 将 `"INT2D INTS 2 LINE"` 系列日志写入 spool。
+- **Straights** 阶段核心是 `sub_1078E64C`。函数计算圆弧两端点的中点 `(v17, v18)`，把原圆心投影到连线方向，得到候选直线中心 `(v21, v22)`。若 `fabs(Δx)` 与 `fabs(Δy)` 均大于全局容差 `qword_146433C0`，则继续使用 `fmin/fmax` 将中心裁剪到端点包围框内，并更新全局最小容差 `dbl_146433C8 = 2 · ∥中心∥²·1e-16`。成功替换后，`sub_10783EB0` 会把新中心写回工作集，并记录 `"Arc replaced with straight"`、`"Centre moved from … to …"` 等调试信息；若未通过容差检测，则保留原圆弧，仅写入“保持圆弧”日志。开启 `dword_14643370` 时，还会调用 `sub_10779AB4` 以 “Post Adjustment” 标签导出对比数据。
 
 ### 7. 最终阶段
-- **SplashCom**: 飞溅补偿（可能与渲染相关）
-- **AtExit**: 清理和退出处理
-- **Results**: 生成最终结果
+- **SplashCom / AtExit / Results** 在 `Set2d_core` 尾部依次触发，对应调试字符串位于 `0x10AA7F6C`、`0x10AA7F88`、`0x10AA7F9C`。`SplashCom` 汇总需要在渲染或输出阶段追加处理的“飞溅补偿”数据；`AtExit` 负责 `for_write_seq_lis_xmit` 收尾并重置调试计数，避免下一轮继承旧状态；`Results` 通过再次遍历 `Set2d_GetIntersectionField` 统计 Loop/Edge 数量，同时写出 `"set2d:: results:"` 日志，为整套管线生成阶段总结。
 
 ## 四、与简单算法的主要区别
 
@@ -189,6 +188,14 @@ E3D处理：
 3. 特殊情况处理
 
 ## 八、关键数据结构建议
+
+在逆向实现中，`Set2d_SetIntersectionField`/`Set2d_GetIntersectionField` 维护的交点表是一个连续的 `Vec<i32>`，每 5 项构成一条记录：
+
+```
+[edge_idx, partner_idx, flags, loop_hint, payload]
+```
+
+其中 `flags` 的高位 `0x8000` 标记控制记录，`0x300` / `0x1` 等位组合则在 `post colinear` 阶段判定方向、端点归属或“是否继续合并”。调试开关 `dword_1464336*`、`dword_14643080`、`dword_146433E0` 等全局变量在 `sub_10786456`、`sub_10786928`、`sub_10794448` 中反复出现，可在 Rust 侧抽象为 `DebugSpoolConfig` 与 `IntersectionCursor` 这样的辅助结构。
 
 ```rust
 pub struct Set2dContext {

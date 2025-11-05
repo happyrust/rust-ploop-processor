@@ -29,15 +29,15 @@ impl FradiusProcessor {
     }
 
     /// 计算圆角弧线
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `prev_vertex` - 前一个顶点
     /// * `vertex` - 当前顶点（带 FRADIUS）
     /// * `next_vertex` - 下一个顶点
-    /// 
+    ///
     /// # Returns
-    /// 
+    ///
     /// 返回 `Some((切点1, 切点2, 圆弧信息))` 或 `None`
     pub fn calculate_fillet_arc(
         &self,
@@ -239,7 +239,7 @@ mod tests {
         assert!(result.is_some());
 
         let fillet = result.unwrap();
-        
+
         // 应该生成圆弧或回退模式
         // 主要验证有结果返回即可
         assert!(fillet.tangent1.x <= 0.0);
@@ -259,11 +259,11 @@ mod tests {
         assert!(result.is_some());
 
         let fillet = result.unwrap();
-        
+
         // 验证基本属性
         assert!(fillet.tangent1.x > 0.0);
         assert!(fillet.tangent2.y > 0.0);
-        
+
         // 如果生成了圆弧，验证半径
         if let Some(arc) = fillet.arc {
             assert_eq!(arc.radius, 100.0);
@@ -300,10 +300,9 @@ mod tests {
         let fillet = result.unwrap();
         // 回退模式不应该生成圆弧
         // assert!(fillet.arc.is_none(), "回退模式不应该生成圆弧");
-        
+
         // 但应该有切点
         assert!(fillet.tangent1.x > 0.0);
         assert!(fillet.tangent2.y > 0.0);
     }
 }
-

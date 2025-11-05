@@ -13,12 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enhanced PLOOP naming with PANEL information (e.g., `Framework_8_Panel_1`)
 - FRADIUS parameter display in SVG coordinate tables
 - Multi-PLOOP processing capability for files containing multiple PANELs
+- 新增 `CONCEPT_CLARIFICATION.md`，澄清连续圆弧相交与 MBXARC 回退机制的职责边界
 
 ### Changed
 - Extended coordinate parser to support both X/Y/Z and directional (E/W/N/S) formats
 - Improved PLOOP naming convention to include PANEL information
 - Enhanced SVG coordinate table to display FRADIUS values with color coding
 - Modified parser to properly handle multiple PLOOP sections within a single file
+- 扩展 SET2D 相关分析文档（`docs/analysis/SET2D_Global_Repair_Mechanism_Analysis.md`、`docs/e3d/E3D_Set2d_Algorithm_Analysis.md`），补充阶段命名、调试字段与共线处理细节
 
 ### Fixed
 - Fixed issue where only the last PLOOP in multi-PANEL files was processed

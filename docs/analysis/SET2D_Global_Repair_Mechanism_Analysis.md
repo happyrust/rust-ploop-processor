@@ -4,13 +4,49 @@
 
 ### 主控函数
 - **函数地址**: `0x1078BCEE`
-- **函数名**: `sub_1078BCEE` (SET2D主流程)
+- **函数名**: `Set2dCore_MainPipeline`（原 `sub_1078BCEE`）
 - **调试字符串区域**: `0x10AA7D14` ~ `0x10AA7F6C`
+
+### 主要辅助函数重命名表
+
+| 新名称 | 原始符号 | 地址 | 说明 |
+|--------|-----------|------|------|
+| `Set2d_PostIntersectStage` | `sub_1079A134` | 0x1079A134 | 交点后处理入口 |
+| `Set2d_PostColinearChop` | `sub_10786456` | 0x10786456 | 共线裁剪阶段 |
+| `Set2d_PostColinearMerge` | `sub_10786928` | 0x10786928 | 共线合并阶段 |
+| `Set2d_PostKnittingStage` | `sub_10794448` | 0x10794448 | 结点编织阶段 |
+| `Set2d_LoopsTidiStage` | `sub_1078A25A` | 0x1078A25A | Loop 整理 |
+| `Set2d_PostEdgeTidyStage` | `sub_1079FD2E` | 0x1079FD2E | 边整理 |
+| `Set2d_StraightReplacement` | `sub_1078E64C` | 0x1078E64C | 圆弧转直线 |
+| `Set2d_ReadSegmentField` | `sub_10783CB0` | 0x10783CB0 | 5元段读取辅助 |
+| `Set2d_ReadWorkArray` | `sub_10783E50` | 0x10783E50 | 工作数组/向量读取 |
+| `Set2d_WriteWorkVector` | `sub_10783B10` | 0x10783B10 | 写入向量/坐标对 |
+| `Set2d_AdvanceIndex` | `sub_10789928` | 0x10789928 | 索引推进/游标更新 |
+| `Set2d_SegmentWorklistPush` | `sub_1078606C` | 0x1078606C | 共线片段入栈 |
+| `Set2d_SegmentFinalize` | `sub_10788B7E` | 0x10788B7E | 共线片段收尾/释放 |
+| `Set2d_CheckIntersectionTolerance` | `sub_10799702` | 0x10799702 | 交点容差检测 |
+| `Set2d_ProjectVector` | `sub_10798658` | 0x10798658 | 向量投影/点积辅助 |
+| `Set2d_AdjustWithCurvature` | `sub_107A832C` | 0x107A832C | 曲率修正（主路径） |
+| `Set2d_AdjustFallbackA` | `sub_107A9F86` | 0x107A9F86 | 曲率修正备用分支A |
+| `Set2d_AdjustFallbackB` | `sub_107A9B6E` | 0x107A9B6E | 曲率修正备用分支B |
+| `Set2d_AdjustPlanar` | `sub_107AB592` | 0x107AB592 | 平面投影备用分支 |
+| `Set2d_WriteIntersectionUpdate` | `sub_1079ACFC` | 0x1079ACFC | 回写交点结构 |
+| `Set2d_ReconnectEdges` | `sub_107A1F32` | 0x107A1F32 | 双向边修复 |
+| `Set2d_ReconnectEdgeSingle` | `sub_107A32EA` | 0x107A32EA | 单向边修复 |
+| `Set2d_PostAdjustmentDump` | `sub_10779AB4` | 0x10779AB4 | 直线替换调试输出 |
+| `Set2d_SpoolWriter` | `sub_10777FAC` | 0x10777FAC | 写入 spool 辅助 |
+| `Set2d_SpoolFormatter` | `sub_100D8140` | 0x100D8140 | spool 序列化辅助 |
+| `Set2d_SpoolFlusher` | `sub_1077DC20` | 0x1077DC20 | spool 刷新/清理 |
+| `Set2d_SplashComStage` | `sub_1078F7F0` | 0x1078F7F0 | SplashCom 压缩阶段 |
+| `Set2d_ResetLoopTable` | `sub_1077F3B0` | 0x1077F3B0 | Loop 表重置 |
+| `Set2d_ResetEdgeTable` | `sub_1077F87E` | 0x1077F87E | Edge 表重置 |
+
+> 说明：文档后续提及的函数均采用上述新名称，括号中保留原符号以便与 IDA 数据库核对。
 
 ### 关键阶段调用链
 
 ```
-sub_1078BCEE (SET2D主流程)
+Set2dCore_MainPipeline (SET2D主流程)
 ├─ post intersect        (交点后处理)
 ├─ post colinear         (共线后处理)
 │  ├─ chop              (共线裁剪)
@@ -22,9 +58,44 @@ sub_1078BCEE (SET2D主流程)
 ├─ inners sort           (内环排序)
 ├─ post edge tidy        (边缘整理)
 └─ post straight-concat  (直线段连接) ← 关键阶段2
+   └─ SplashCom / AtExit / Results（收尾）
 ```
 
 ## 阶段1: post loop tidy（循环整理）
+
+(补充阶段顺序说明：在进入 LoopTidi 之前，SET2D 依次执行 `post intersect`、`post colinear chop/merge`、`post knitting` 等步骤。以下首先补齐 `post intersect` 的逆向细节。)
+
+### 阶段0: post intersect（交点后处理）
+
+- **入口函数**：`Set2d_PostIntersectStage`（原 `sub_1079A134`，由 `Set2dCore_MainPipeline` 在写入 `"In SET2D:: post intersect"` 日志后调用）。
+- **调试输出**：受 `dword_14643360/74/70` 控制，分别驱动 `Set2d_SpoolWriter`、`Set2d_SpoolFormatter` 与 `Set2d_SpoolFlusher`，配套字符串位于 `aInt2dInts2Line` 与 `unk_10AA8B5*` 区域。阶段开始时会写出 `"VERY.SMALL,DIM.SMALL,DIM2.SMALL"`，并把 `qword_146433C0`（全局容差）与 `dbl_146433C8`（最小半径平方尺度）送入 spool，作为后续判断的参考值。
+- **核心操作**：
+  1. `Set2d_ReadWorkArray` 在 `Set2d_GetIntersectionField` 提供的 5 元交点结构上按索引读写，用于提取入/出段 ID 以及标志位；结果保存在 `unk_14642FC0` ~ `unk_14643018` 等全局工作区。
+  2. `Set2d_CheckIntersectionTolerance` / `Set2d_ProjectVector` 组合检测交点质量：当交点距离或角度低于容差时，判定为“非常小（VERY.SMALL）”，需要额外修正；否则进入正常路径。
+  3. 根据 `dword_14643038`（曲率/方向标志）分派到 `Set2d_AdjustWithCurvature`、`Set2d_AdjustFallbackA`、`Set2d_AdjustFallbackB` 或 `Set2d_AdjustPlanar`，对交点进行重新投影或曲率拟合，计算新切向参数 `(v21, v23, v15, v16, v17)`。
+  4. 如果拟合成功（`v15 > 0`），再次通过 `Set2d_ReadWorkArray` 校验邻接索引是否仍指向当前边 (`v5`, `v7`)；若不一致则回退。成功时调用 `Set2d_WriteIntersectionUpdate` 把修正后的坐标与标志回写，并使用 `Set2d_SetIntersectionField` 打上 `0x8000` 处理标志。
+- **意义**：`post intersect` 负责第一轮数值稳固——过滤掉“交点过近 / 角度过小”的噪声，维持 `qword_146433C0` 与 `dbl_146433C8` 的一致性，为后续共线裁剪提供干净的数据输入。
+
+### 阶段1: post colinear（共线后处理）
+
+- **调试入口**：`"In SET2D:: post colinear chop"`（地址 `0x10AA7D88`）与 `"In SET2D:: post colinear merge"`（`0x10AA7DC4`）分别对应 `Set2d_PostColinearChop` 与 `Set2d_PostColinearMerge`。
+- **chop 阶段 (`Set2d_PostColinearChop`)**：
+  1. 以 `v5 += 5` 扫描交点表，利用 `Set2d_ReadSegmentField(&v5, &unk_10AA77B0)` 解包段记录。`flags & 0x8000` 判定是否是控制记录，`flags & 1`（或 `flags & 0x300`）区分普通段与共线块。
+  2. 对普通段调用 `Set2d_AdvanceIndex` / `Set2d_ReadSegmentField(&unk_10AA77A74)` 进入共线列表迭代，检测 hole-loop，并通过 `Set2d_SpoolWriter` 输出 `"Null holes"`。
+  3. 当遇到共线块时，`Set2d_SegmentWorklistPush`、`Set2d_SegmentFinalize` 等函数负责将重叠区间拆分成更小的片段，为 merge 阶段做准备。
+  4. 同样受 `dword_14643360/74/70` 控制，调试输出使用 `"CHASI2 CHOPS2CM"` 系列字符串，便于追踪共线裁剪过程。
+- **merge 阶段 (`Set2d_PostColinearMerge`)**：
+  1. 再次以 `v5 += 5` 遍历 chop 结果，调用 `Set2d_ReadSegmentField` 读取候选片段，`Set2d_SegmentWorklistPush` / `Set2d_SegmentFinalize` 组合逐个把片段拼成连续区间。
+  2. 当遇到 hole 条目或控制记录时，会重置迭代索引，并调用 `Set2d_ReadSegmentField(&unk_10AA77A8)` 更新当前段的父环信息。
+  3. 阶段结束时写入 `"set2d---colinear merged"`，并重新填充 `dword_14643080` 等全局索引，供后续 LoopTidi 使用。
+
+### 阶段2: post knitting（结点编织）
+
+- **调试入口**：`"In SET2D:: post knitting"`（`0x10AA7E40`），实际函数 `Set2d_PostKnittingStage`。
+- **核心职责**：
+  1. 读取 `post colinear` 输出的交点序列，将共享同一坐标或同一边界的节点编织成链表结构（knot），记录进入/离开关系。
+  2. `Set2d_ReadSegmentField` 提供的 5 元结构在此阶段被重新整理；`Set2d_SegmentWorklistPush`、`Set2d_WriteWorkVector` 等函数辅助把节点索引写入 spool。
+  3. 结点编织完成后，写入 `"set2d---intersections merged"`，并为 LoopTidi 准备好包含 hole 与外环的邻接表。
 
 ### 函数职责
 
@@ -68,6 +139,8 @@ void post_loop_tidy(Loop* loop, BBox* bbox) {
 }
 ```
 
+> **IDA 细节**：`Set2d_LoopsTidiStage`（原 `sub_1078A25A`）在进入时会根据 `dword_14643360/14643374/14643370` 三个调试计数分别调用 `Set2d_SpoolWriter`、`Set2d_SpoolFormatter` 与 `Set2d_SpoolFlusher`，对应调试文本 `"set2d---loop closure gap"`, `"set2d---hole loop detected"` 等。读取段记录时以 `v4 += 5` 步长迭代 `Set2d_GetIntersectionField` 输出的结构，通过 `Set2d_ReadSegmentField` 解包；当 `flags & 1` 表示普通段时，会进一步调用 `Set2d_AdvanceIndex`、`Set2d_ReadSegmentField(&unk_10AA7A74)` 遍历 hole-loop 列表，并生成 `"Null holes"` 等 spool 日志，以便后续阶段识别孔洞及其父环。
+
 #### 2. FR标记保护机制
 
 ```c
@@ -89,6 +162,8 @@ void read_segment_records(Segment* segments, int count) {
     }
 }
 ```
+
+> **IDA 细节**：函数内部在打印 `"VERY.SMALL,DIM.SMALL,DIM2.SMALL"` 后会把当前容差 (`qword_146433C0`) 与最小半径 (`dbl_146433C8`) 以 `for_write_seq_lis_xmit` 推送到 spool，确保任何调整都会同步更新全局容差。`dword_14643080` 作为 hole 索引缓存，在 `Null holes` 阶段被重新遍历以关闭残留的孔洞。
 
 #### 3. 使用MBXARC fallback修复
 
@@ -136,7 +211,7 @@ void repair_with_fallback(Loop* loop, int vertex_idx) {
 
 ### 函数职责
 
-根据 `E3D_FRADIUS_Processing_Pipeline.md`：
+根据 `E3D_FRADIUS_Processing_Pipeline.md`，结合 IDA 逆向的 `Set2d_PostEdgeTidyStage`（边整理）与 `Set2d_StraightReplacement`（直线替换）：
 
 > **约束3: SET2D Loop整理**
 > - `post loop tidy` 和 `post straight-concat` 检测每个环的起终点一致性
@@ -229,6 +304,23 @@ bool is_protected_arc_point(Vertex* v) {
     return false;
 }
 ```
+
+### 补充：IDA 侧实现细节
+
+- **边缘整理 (`Set2d_PostEdgeTidyStage`)**：读取 5 元交点记录时根据 `flags` 的 `0x30/0xC0/0x8000` 位判断是否需要沿 `(*id + 3)`、`(*id + 4)` 链接遍历邻接边。若搜索失败（索引为负或 `dword_14643400` 被置位），流程回退；否则调用 `Set2d_ReconnectEdges`（双向修复）或 `Set2d_ReconnectEdgeSingle`（单向写回）同步更新链接，并通过 `Set2d_SetIntersectionField` 将对应记录 OR 上 `0x8000` 标记为“已整理”。调试字符串来自 `"INT2D INTS 2 LINE"` 系列，日志由 `dword_14643360/74/70` 控制。
+- **直线替换 (`Set2d_StraightReplacement`)**：在 `fabs(Δx)`、`fabs(Δy)` 都大于容差时，以端点中点 `(v17, v18)` 为基准将原圆心投影到连线方向，得到候选直线中心 `(v21, v22)`。随后使用 `fmin/fmax` 将中心裁剪到端点包围盒内，并更新全局容差 `dbl_146433C8 = 2·∥中心∥²·1e-16`。成功替换时输出 `"Arc replaced with straight"`、`"Centre moved from ... to ..."`；若容差不足则保留原圆弧，仅记录保持日志。开启 `dword_14643370` 时，会调用 `Set2d_PostAdjustmentDump` 以 “Post Adjustment” 形式将结果写入 spool。
+
+### 阶段3: SplashCom / AtExit / Results（收尾阶段）
+
+- **调试入口**：
+  - `"set2d---straights concatenated"`（`0x10AA7F4C`）标记直线拼接完成。
+  - `"set2d---splash compacted"`（`0x10AA7F6C`）：`SplashCom` 阶段由 `Set2d_SplashComStage` 负责，把在 `post edge tidy` / `post straight-concat` 中累积的“飞溅补偿”数据（可能与渲染或后续导出有关）压缩到专用缓冲区。
+  - `"In SET2D:: at exit"`（`0x10AA7F88`）：`AtExit` 阶段调用 `for_write_seq_lis_xmit` 和 `Set2d_SpoolFlusher` 清理所有 spool，重置 `dword_1464336*` 调试计数为 0，防止下一次调用继承旧状态。
+  - `"set2d:: results:"`（`0x10AA7F9C`）：`Results` 阶段通过再次遍历 `Set2d_GetIntersectionField` 统计 Loop/Edge 数量及处理状态（例如多少记录带有 `0x8000` 标记），形成最终的阶段总结。
+- **关键点**：
+  1. SplashCom 会把 `post straight-concat` 期间生成的 fallback 直线或残留洞数据写入 `unk_10AA81A4` 等缓冲区，供核心模块在输出 JSON/SVG 时使用。
+  2. AtExit 会调用 `Set2d_ResetLoopTable`、`Set2d_ResetEdgeTable` 等函数重置内部链表，保证下一条 SET2D 管线从干净状态开始。
+  3. Results 最终确保所有 Loop 都已闭合、所有边都被标记，并输出统计信息作为日志，为后续模块提供可追踪的审计线索。
 
 ## 关键数据结构
 
@@ -486,13 +578,24 @@ pub fn post_process_with_set2d_pipeline(
 
 ## 总结
 
-SET2D的全局修复机制通过以下方式处理V8/V9连续FRADIUS冲突：
+### 阶段性回顾
 
-1. **post loop tidy**: 检测环闭合性，使用MBXARC fallback修复失败的FRADIUS
-2. **post straight-concat**: 合并共线段，保护圆弧切点和FR标记
-3. **FR标记保护**: 通过v4 += 5循环确保FR标记始终保留，即使处理失败
-4. **多层容错**: 从MBXARC到SET2D的多层保护机制，确保环始终闭合
+1. **post intersect**：解析 `Set2d_GetIntersectionField` 输出，利用 `Set2d_CheckIntersectionTolerance` / `Set2d_AdjustWithCurvature` 等函数修正过小交点并刷新全局容差（`qword_146433C0`、`dbl_146433C8`），为后续整形提供稳定输入。
+2. **post colinear（chop/merge）**：`Set2d_PostColinearChop` 拆分共线区间、识别 hole，`Set2d_PostColinearMerge` 将碎片重新拼接成原子段并记录父环信息，为 LoopTidi 构建干净的邻接表。
+3. **post knitting**：`Set2d_PostKnittingStage` 根据坐标/边界将节点编织成链表，标记进入/离开方向，为环分析阶段提供完整拓扑。
+4. **post loop tidy**：`Set2d_LoopsTidiStage` 检查环闭合、修复失败的 FRADIUS，并通过 `v4 += 5` 迭代保留所有 FR 标记；`Null holes` 等日志帮助确认孔洞被正确归属。
+5. **post edge tidy / post straight-concat**：`Set2d_PostEdgeTidyStage` 修复边链接并写回 `0x8000` 标志；`Set2d_StraightReplacement` 在容差允许时将圆弧替换为直线，更新全局容差并输出“Arc replaced with straight”日志。
+6. **SplashCom / AtExit / Results**：`Set2d_SplashComStage` 收集飞溅补偿数据，`Set2d_SpoolFlusher` 与 `Set2d_ResetLoopTable` / `Set2d_ResetEdgeTable` 清空调试队列，最终输出“set2d:: results”统计，为下一次管线运行清理状态。
 
-这种设计确保了即使单个FRADIUS失败，整个几何结构仍然保持完整和闭合。
+### 关键机制
 
+- **FR 标记保护**：从 `post intersect` 到 `post straight-concat` 所有阶段都通过 5 元记录与 `0x8000` 标志管理 FRADIUS 状态，即使 fallback 也保留原始半径信息。
+- **多级容差**：`qword_146433C0` 与 `dbl_146433C8` 在各阶段动态更新，保证数值稳定性；LoopTidi 在 spool 中同步容差变动，避免跨阶段漂移。
+- **容错回退**：MBXARC 的 `sqrt` fallback、LoopTidi 的强制闭合、直线替换阶段的中点投影，共同确保即使单个圆角失败，整条 Loop 仍保持闭合。
+- **调试可追踪**：每个阶段均由 `dword_14643360/74/70` 控制调试输出，形成 spool 日志（`set2d---colinear merged`、`Arc replaced with straight` 等），便于复盘与对照。
 
+### 对 Rust 实现的启示
+
+- 分阶段实现与 SET2D 相同的管线（交点 → 共线 → 编织 → Loop → 直线拼接 → 收尾），并维护全局容差与 FR 标记。
+- 在直线替换与环闭合逻辑中加入 fallback 策略，保证几何结构始终闭合。
+- 利用类似 spool 的调试机制，记录关键阶段输入/输出，便于复现原始行为并进行对比。
