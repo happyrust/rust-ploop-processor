@@ -7,6 +7,7 @@ pub mod fradius;
 pub mod intersection;
 pub mod processor;
 pub mod set2d;
+pub mod set2d_repair;
 pub mod svg;
 pub mod vertex;
 
@@ -18,6 +19,7 @@ pub use set2d::{
     ClassifiedIntersection, EndpointContact, EndpointPosition, IntersectionCategory,
     OverlapSegment, Set2dStage1, Set2dStage1Report,
 };
+pub use set2d_repair::{IntersectionType, RepairError, RepairResult, RepairStrategy, Set2dRepair};
 pub use svg::{AnnotatedSvgGenerator, SvgGenerator};
 pub use vertex::Vertex;
 

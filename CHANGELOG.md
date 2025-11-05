@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-PLOOP processing capability for files containing multiple PANELs
 - 新增 `CONCEPT_CLARIFICATION.md`，澄清连续圆弧相交与 MBXARC 回退机制的职责边界
 - 新增 `Set2dStage1` 模块，提供交点分类与共线重叠检测的基础实现，并覆盖交叉、端点接触与共线重叠的单元测试
+- 新增 `Set2dRepair` 模块首版骨架，支持交点类型映射与简单交叉场景的边移除修复
 
 ### Changed
 - Extended coordinate parser to support both X/Y/Z and directional (E/W/N/S) formats
