@@ -1,3 +1,7 @@
 /rust-ploop-processor/target/
 /ploop_processor/target/
 /ploop_visualizer/target/
+
+# 处理器输出文件
+test-data/rust_results/
+test-data/python_results/
