@@ -9,6 +9,8 @@ Rust implementation of PLOOP processor with FRADIUS support.
 - ✅ **FRADIUS 圆角处理**: 完整实现 E3D 圆角算法，支持回退机制
 - ✅ **连续 FRADIUS 冲突检测**: 自动检测并修复连续圆角冲突
 - ✅ **自相交检测**: 检测轮廓的自相交情况
+- ✅ **DBList 格式支持**: 解析 E3D 导出的 FRMWORK 文件，支持多个 PANEL 和 PLOOP
+- ✅ **坐标变换**: 自动处理 PANEL 的位置和方向转换
 - ✅ **SVG 生成**: 生成带标注的 SVG 可视化
 - ✅ **使用 glam 0.30**: 高性能向量数学库
 
@@ -66,6 +68,26 @@ cargo run --release --bin ploop-verify-arc -- <report.json>
 cargo run --release --bin ploop-verify-arc -- rust-ploop-processor/test_data/rust_results/ploop_FLOOR_1762197834_report.json
 ```
 
+### 5. DBList 文件处理
+
+处理包含多个 PANEL 和 PLOOP 的 E3D DBList 文件：
+
+```bash
+cargo run --release --bin frmw_processor -- <input.txt>
+
+# 示例
+cargo run --release --bin frmw_processor -- ../test-data/frmw.txt
+```
+
+输出：
+- `rust_results/frmw_ploop_1.svg` - 第一个 PLOOP 的 SVG
+- `rust_results/frmw_ploop_1_report.json` - 第一个 PLOOP 的报告
+- `rust_results/frmw_ploop_2.svg` - 第二个 PLOOP 的 SVG
+- `rust_results/frmw_ploop_2_report.json` - 第二个 PLOOP 的报告
+- `rust_results/frmw_combined.svg` - 所有 PLOOP 的组合视图
+
+详细文档请参考：[DBLIST_SUPPORT.md](DBLIST_SUPPORT.md)
+
 ## 模块结构
 
 ```
@@ -77,14 +99,20 @@ ploop-rs/
 │   ├── fradius.rs          # FRADIUS 圆角处理器
 │   ├── intersection.rs     # 自相交检测器
 │   ├── processor.rs        # 主处理器
+│   ├── dblist.rs           # DBList 格式解析器
 │   ├── svg.rs              # SVG 生成器
 │   └── bin/
-│       ├── processor.rs         # 主处理器可执行文件
+│       ├── processor.rs         # JSON 处理器
+│       ├── frmw_processor.rs    # DBList 处理器
 │       ├── annotated_svg.rs     # 详细标注 SVG
 │       ├── simple_svg.rs        # 简化 SVG
 │       └── verify_arc.rs        # 圆弧验证
+├── examples/
+│   ├── basic_usage.rs      # 基本使用示例
+│   └── dblist_example.rs   # DBList 使用示例
 ├── Cargo.toml
-└── README.md
+├── README.md
+└── DBLIST_SUPPORT.md       # DBList 格式详细文档
 ```
 
 ## 核心 API
@@ -142,6 +170,28 @@ if let Some(result) = processor.calculate_fillet_arc(&prev, &curr, &next) {
         println!("圆弧半径: {}", arc.radius);
         println!("扫掠角: {:.2}°", arc.sweep_degrees());
     }
+}
+```
+
+### DBList 格式处理
+
+```rust
+use ploop_rs::{Framework, PloopProcessor};
+
+// 解析 DBList 文件
+let framework = Framework::from_file("frmw.txt")?;
+
+println!("PANEL 数量: {}", framework.panels.len());
+
+// 转换为顶点列表
+let vertex_lists = framework.to_vertex_lists();
+
+// 处理每个 PLOOP
+let processor = PloopProcessor::new(0.01, true);
+for (idx, vertices) in vertex_lists.iter().enumerate() {
+    let result = processor.process(vertices.clone());
+    println!("PLOOP {}: {} 个顶点, {} 个圆弧", 
+        idx + 1, result.processed_vertices.len(), result.arcs.len());
 }
 ```
 

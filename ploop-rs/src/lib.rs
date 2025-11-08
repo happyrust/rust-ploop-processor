@@ -3,6 +3,7 @@
 //! 支持 FRADIUS 圆角处理和 Set2d 自相交检测
 
 pub mod arc;
+pub mod dblist;
 pub mod fradius;
 pub mod intersection;
 pub mod processor;
@@ -13,6 +14,7 @@ pub mod svg;
 pub mod vertex;
 
 pub use arc::ArcInfo;
+pub use dblist::{Framework, Orientation, Panel, PanelLoop, PanelVertex};
 pub use fradius::{FallbackReason, FilletResult, FilletTelemetry, FradiusProcessor};
 pub use intersection::IntersectionDetector;
 pub use processor::{FradiusReport, PloopProcessor};
