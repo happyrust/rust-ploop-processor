@@ -256,10 +256,10 @@ impl SvgGenerator {
                     // 添加圆弧
                     let (tx_end, ty_end) = transform(arc.end_point.x, arc.end_point.y);
                     let large_arc = if arc.large_arc { 1 } else { 0 };
-                    let svg_sweep_flag = if arc.sweep_flag { 1 } else { 0 }; // Y轴翻转：数学逆时针→SVG顺时针
+                    let svg_sweep_flag = if arc.sweep_flag { 0 } else { 1 }; // Y轴翻转需要反向
                     let scaled_radius = arc.radius * scale;
                     path_parts.push(format!(
-                        "A {:.2},{:.2} 0 {},{} {:.2},{:.2}",
+                        "A {:.2},{:.2} 0 {} {} {:.2},{:.2}",
                         scaled_radius, scaled_radius, large_arc, svg_sweep_flag, tx_end, ty_end
                     ));
 

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed issue where only the last PLOOP in multi-PANEL files was processed
 - Resolved coordinate parsing failures for X/Y/Z format files
 - Maintained full backward compatibility with existing directional coordinate files
+- 修复 SVG 生成器在 Y 轴翻转后未反转 sweep-flag 的问题，以及 FRADIUS 输出总是使用逆时针扫掠角的缺陷，确保如 FLOOR 案例中 T3s→T3e 等圆弧按顺时针正确绘制
 
 ### Technical Details
 - Added PANEL detection and counting logic in parser

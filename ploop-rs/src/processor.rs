@@ -5,7 +5,8 @@ use crate::{
     intersection::Intersection,
 };
 use crate::{
-    ArcInfo, FradiusProcessor, IntersectionDetector, Set2dStage1, Set2dStage1Report, Vertex,
+    ArcInfo, FradiusProcessor, IntersectionDetector, Profile2D, Set2dStage1, Set2dStage1Report,
+    Vertex,
 };
 use anyhow::{Context, Result};
 use glam::Vec2;
@@ -39,6 +40,19 @@ pub struct ProcessResult {
     pub fradius_reports: Vec<FradiusReport>,
 }
 
+/// Profile 提取结果
+pub struct ExtractProfileResult {
+    /// 构建好的 Profile
+    pub profile: Profile2D,
+    /// 去中心化后再平移回原始坐标的顶点
+    pub vertices: Vec<Vertex>,
+    /// 与 `vertices` 对齐的凸度序列（bulge[i] 对应 span[i-1]→span[i]）
+    pub bulges: Vec<f64>,
+    /// 质心
+    pub centroid: Vec2,
+    /// 是否为顺时针方向
+    pub is_clockwise: bool,
+}
 /// PLOOP 主处理器
 pub struct PloopProcessor {
     /// 容差
@@ -71,6 +85,66 @@ impl PloopProcessor {
         }
     }
 
+    /// 计算顶点数组的质心（几何中心）
+    /// 对齐 DLL 算法：centroid = sum(all_points) / point_count
+    fn calculate_centroid(&self, vertices: &[Vertex]) -> Vec2 {
+        if vertices.is_empty() {
+            return Vec2::ZERO;
+        }
+
+        let sum_x: f32 = vertices.iter().map(|v| v.x).sum();
+        let sum_y: f32 = vertices.iter().map(|v| v.y).sum();
+        let count = vertices.len() as f32;
+
+        Vec2::new(sum_x / count, sum_y / count)
+    }
+
+    /// 计算最大坐标绝对值（用于容差计算）
+    /// 对齐 DLL 算法：max(|x|, |y| for all points)
+    fn calculate_max_coordinate(&self, vertices: &[Vertex]) -> f32 {
+        let mut max_val = 0.0_f32;
+        for v in vertices {
+            max_val = max_val.max(v.x.abs()).max(v.y.abs());
+        }
+        // 如果所有坐标都接近 0，返回默认值避免除零
+        if max_val < 1e-6 {
+            1000000000.0 // 对齐 DLL 的默认值
+        } else {
+            max_val
+        }
+    }
+
+    /// 判断环绕方向（顺时针/逆时针）
+    /// 对齐 DLL 算法：使用叉积累加法
+    fn determine_winding_direction(&self, vertices: &[Vertex]) -> bool {
+        if vertices.len() < 3 {
+            return true; // 默认顺时针
+        }
+
+        let n = vertices.len();
+        let mut cross_product_sum = 0.0_f64;
+
+        // 对每三个连续的点计算叉积并累加
+        for i in 0..n {
+            let p1 = &vertices[i];
+            let p2 = &vertices[(i + 1) % n];
+            let p3 = &vertices[(i + 2) % n];
+
+            // 计算两个向量
+            let v1_x = p2.x - p1.x;
+            let v1_y = p2.y - p1.y;
+            let v2_x = p3.x - p2.x;
+            let v2_y = p3.y - p2.y;
+
+            // 计算叉积：v1 × v2
+            let cross = (v1_x as f64) * (v2_y as f64) - (v1_y as f64) * (v2_x as f64);
+            cross_product_sum += cross;
+        }
+
+        // 叉积累加值 > 0 表示顺时针
+        cross_product_sum > 0.0
+    }
+
     /// 加载 JSON 文件
     pub fn load_json<P: AsRef<Path>>(&self, path: P) -> Result<PloopData> {
         let file = File::open(path.as_ref())
@@ -79,6 +153,185 @@ impl PloopProcessor {
         let data: PloopData = serde_json::from_reader(reader)
             .with_context(|| format!("无法解析 JSON: {:?}", path.as_ref()))?;
         Ok(data)
+    }
+
+    /// 提取 Profile（对齐 DLL 的 extractProfileFromElement 算法）
+    ///
+    /// 实现步骤：
+    /// 1. 计算质心
+    /// 2. 判断环绕方向
+    /// 3. 去中心化处理
+    /// 4. 遍历顶点，处理 FRADIUS，构建 Profile
+    /// 5. 返回去中心化后的顶点和凸度值
+    pub fn extract_profile_from_vertices(&self, vertices: &[Vertex]) -> ExtractProfileResult {
+        if vertices.len() < 3 {
+            let centroid = self.calculate_centroid(vertices);
+            let profile = Profile2D::new(centroid, true);
+            return ExtractProfileResult {
+                profile,
+                vertices: vertices.to_vec(),
+                bulges: vec![0.0; vertices.len()],
+                centroid,
+                is_clockwise: true,
+            };
+        }
+
+        // 阶段 1: 计算质心和最大坐标值
+        let centroid = self.calculate_centroid(vertices);
+        let max_coord = self.calculate_max_coordinate(vertices);
+        let distance_tolerance = max_coord * 0.00001;
+
+        if self.debug {
+            println!("\n[Profile 提取]");
+            println!("  质心: ({:.2}, {:.2})", centroid.x, centroid.y);
+            println!("  最大坐标: {:.2}", max_coord);
+            println!("  距离容差: {:.6}", distance_tolerance);
+        }
+
+        // 阶段 2: 判断环绕方向
+        let is_clockwise = self.determine_winding_direction(vertices);
+        if self.debug {
+            println!(
+                "  环绕方向: {}",
+                if is_clockwise {
+                    "顺时针"
+                } else {
+                    "逆时针"
+                }
+            );
+        }
+
+        // 阶段 3: 去中心化处理
+        let decentered_vertices: Vec<Vertex> = vertices
+            .iter()
+            .map(|v| Vertex::with_fradius(v.x - centroid.x, v.y - centroid.y, v.z, v.fradius))
+            .collect();
+
+        // 阶段 4: 处理 FRADIUS 并构建 Profile
+        let n = decentered_vertices.len();
+        let mut processed_vertices: Vec<Vertex> = Vec::new();
+        let mut bulges: Vec<f64> = Vec::new();
+
+        // 根据环绕方向决定遍历顺序
+        let indices: Vec<usize> = if is_clockwise {
+            (0..n).collect()
+        } else {
+            (0..n).rev().collect()
+        };
+
+        for &i in &indices {
+            let prev_idx = if is_clockwise {
+                (i + n - 1) % n
+            } else {
+                (i + 1) % n
+            };
+            let next_idx = if is_clockwise {
+                (i + 1) % n
+            } else {
+                (i + n - 1) % n
+            };
+
+            let prev_v = &decentered_vertices[prev_idx];
+            let curr_v = &decentered_vertices[i];
+            let next_v = &decentered_vertices[next_idx];
+
+            if curr_v.has_fradius() {
+                // 计算 FRADIUS 圆角的切点
+                if let Some(result) = self
+                    .fradius_processor
+                    .calculate_fillet_arc(prev_v, curr_v, next_v)
+                {
+                    // 添加入弧切点
+                    if processed_vertices.is_empty()
+                        || processed_vertices
+                            .last()
+                            .unwrap()
+                            .distance_to(&result.tangent1)
+                            > distance_tolerance
+                    {
+                        processed_vertices.push(result.tangent1.clone());
+                        bulges.push(0.0); // 入弧切点前是直线段
+                    }
+
+                    // 添加出弧切点
+                    if processed_vertices.last().map_or(true, |last| {
+                        last.distance_to(&result.tangent2) > distance_tolerance
+                    }) {
+                        processed_vertices.push(result.tangent2.clone());
+                        bulges.push(result.calculated_bulge); // 使用计算后的凸度值
+                    }
+                } else {
+                    // FRADIUS 处理失败，使用原顶点
+                    processed_vertices.push(curr_v.clone());
+                    bulges.push(0.0);
+                }
+            } else {
+                // 无 FRADIUS 的顶点直接添加
+                if processed_vertices.is_empty()
+                    || processed_vertices.last().unwrap().distance_to(curr_v) > distance_tolerance
+                {
+                    processed_vertices.push(curr_v.clone());
+                    bulges.push(0.0);
+                }
+            }
+        }
+
+        let mut global_vertices = Vec::with_capacity(processed_vertices.len());
+        for v in processed_vertices {
+            let mut shifted = v.clone();
+            shifted.x += centroid.x;
+            shifted.y += centroid.y;
+            global_vertices.push(shifted);
+        }
+
+        let profile = self.build_profile_from_processed(
+            &global_vertices,
+            &bulges,
+            centroid,
+            is_clockwise,
+            distance_tolerance,
+        );
+
+        ExtractProfileResult {
+            profile,
+            vertices: global_vertices,
+            bulges,
+            centroid,
+            is_clockwise,
+        }
+    }
+
+    fn build_profile_from_processed(
+        &self,
+        vertices: &[Vertex],
+        bulges: &[f64],
+        centroid: Vec2,
+        is_clockwise: bool,
+        tolerance: f32,
+    ) -> Profile2D {
+        let mut profile = Profile2D::new(centroid, is_clockwise);
+
+        if vertices.len() < 2 {
+            profile.is_closed = vertices.len() <= 1;
+            return profile;
+        }
+
+        let mut prev = vertices[0].to_vec2();
+        for idx in 1..vertices.len() {
+            let current = vertices[idx].to_vec2();
+            let bulge = bulges.get(idx).copied().unwrap_or(0.0);
+
+            if prev.distance(current) > tolerance {
+                profile.add_span(prev, current, bulge);
+                prev = current;
+            } else {
+                prev = current;
+            }
+        }
+
+        let closing_bulge = bulges.first().copied().unwrap_or(0.0);
+        profile.close(closing_bulge);
+        profile
     }
 
     /// 检测并修复连续 FRADIUS 冲突
@@ -306,6 +559,7 @@ impl PloopProcessor {
                     let FilletResult {
                         tangent1,
                         tangent2,
+                        calculated_bulge: _,
                         arc,
                         telemetry,
                     } = result;
@@ -587,5 +841,83 @@ mod tests {
                 >= 2,
             "V9/V10 仍应记录回退原因"
         );
+    }
+
+    #[test]
+    fn test_calculate_centroid() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![v(0.0, 0.0), v(10.0, 0.0), v(10.0, 10.0), v(0.0, 10.0)];
+
+        let centroid = processor.calculate_centroid(&vertices);
+        assert_relative_eq!(centroid.x, 5.0, epsilon = 1e-3);
+        assert_relative_eq!(centroid.y, 5.0, epsilon = 1e-3);
+    }
+
+    #[test]
+    fn test_winding_direction_clockwise() {
+        let processor = PloopProcessor::new(1e-3, false);
+        // 顺时针方向的正方形
+        let vertices = vec![v(0.0, 0.0), v(10.0, 0.0), v(10.0, 10.0), v(0.0, 10.0)];
+
+        let is_clockwise = processor.determine_winding_direction(&vertices);
+        assert!(is_clockwise, "应该检测为顺时针");
+    }
+
+    #[test]
+    fn test_winding_direction_counter_clockwise() {
+        let processor = PloopProcessor::new(1e-3, false);
+        // 逆时针方向的正方形
+        let vertices = vec![v(0.0, 0.0), v(0.0, 10.0), v(10.0, 10.0), v(10.0, 0.0)];
+
+        let is_clockwise = processor.determine_winding_direction(&vertices);
+        assert!(!is_clockwise, "应该检测为逆时针");
+    }
+
+    #[test]
+    fn test_extract_profile_simple_rectangle() {
+        let processor = PloopProcessor::new(1e-3, false);
+        let vertices = vec![v(0.0, 0.0), v(100.0, 0.0), v(100.0, 100.0), v(0.0, 100.0)];
+
+        let result = processor.extract_profile_from_vertices(&vertices);
+
+        // 验证质心
+        assert_relative_eq!(result.centroid.x, 50.0, epsilon = 1.0);
+        assert_relative_eq!(result.centroid.y, 50.0, epsilon = 1.0);
+
+        // 验证环绕方向
+        assert!(result.is_clockwise);
+
+        // 验证处理后的顶点数量（无 FRADIUS，应该保持原数量）
+        assert_eq!(result.vertices.len(), 4);
+
+        // 验证所有凸度值为 0（无 FRADIUS）
+        assert!(result.bulges.iter().all(|&b| b.abs() < 1e-9));
+
+        // Profile 应已闭合，面积应接近 10000
+        assert!(result.profile.is_closed, "Profile 应该在输出阶段闭合");
+        assert_relative_eq!(result.profile.area(), 10000.0, epsilon = 1.0);
+    }
+
+    #[test]
+    fn test_extract_profile_with_fradius() {
+        let processor = PloopProcessor::new(1e-3, false);
+        // 使用更大的边长确保不会触发回退模式
+        let vertices = vec![
+            Vertex::new(0.0, 0.0),
+            Vertex::new(100000.0, 0.0),
+            Vertex::with_fradius(100000.0, 100000.0, 0.0, Some(10000.0)),
+            Vertex::new(0.0, 100000.0),
+        ];
+
+        let result = processor.extract_profile_from_vertices(&vertices);
+
+        // 应该生成额外的切点
+        assert!(result.vertices.len() >= vertices.len());
+
+        // 应该有凸度数组（若触发回退可能为 0，但至少生成数据）
+        assert!(!result.bulges.is_empty(), "应该生成凸度值数组");
+
+        // Profile 至少要是闭合的
+        assert!(result.profile.is_closed);
     }
 }

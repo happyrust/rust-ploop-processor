@@ -15,6 +15,9 @@ pub struct FilletResult {
     pub tangent1: Vertex,
     /// 第二个切点
     pub tangent2: Vertex,
+    /// 计算后的凸度值（用于 Profile）
+    /// bulge = tan(span_angle / 4)
+    pub calculated_bulge: f64,
     /// 圆弧信息（如果是回退模式则为 None）
     pub arc: Option<ArcInfo>,
     /// 计算过程的调试信息
@@ -85,9 +88,16 @@ impl FradiusProcessor {
         let v1_norm = v1.normalize();
         let v2_norm = v2.normalize();
 
-        // 计算夹角
-        let dot_product = v1_norm.dot(v2_norm).abs().clamp(-1.0, 1.0);
-        let half_angle = dot_product.acos() / 2.0;
+        // 计算点积（用于计算夹角）
+        let dot_product = v1_norm.dot(v2_norm).clamp(-1.0, 1.0);
+
+        // 检查共线情况（点积接近 ±1.0）
+        // 对齐 DLL 算法：fabs(1.0 - dot_product) > 0.001
+        if (1.0 - dot_product.abs()).abs() <= 0.001 {
+            return None; // 共线或接近 180 度
+        }
+
+        let half_angle = dot_product.abs().acos() / 2.0;
 
         if half_angle < 0.001 {
             return None; // 角度太小
@@ -165,6 +175,7 @@ impl FradiusProcessor {
 
         // 判断凸凹性（叉积）
         let cross_product = in_dir.perp_dot(out_dir);
+        let turn_direction = v1_norm.perp_dot(v2_norm); // 实际行进方向（prev→vertex→next）
         let radius_sign = if cross_product >= 0.0 { 1.0 } else { -1.0 };
 
         // 如果使用回退机制，生成直线段的切点
@@ -189,6 +200,7 @@ impl FradiusProcessor {
             return Some(FilletResult {
                 tangent1: v_tangent1,
                 tangent2: v_tangent2,
+                calculated_bulge: 0.0, // 回退模式使用直线段
                 arc: None,
                 telemetry,
             });
@@ -238,6 +250,7 @@ impl FradiusProcessor {
             return Some(FilletResult {
                 tangent1: v_tangent1,
                 tangent2: v_tangent2,
+                calculated_bulge: 0.0, // 回退模式使用直线段
                 arc: None,
                 telemetry,
             });
@@ -252,7 +265,7 @@ impl FradiusProcessor {
 
         // 计算扫掠角
         let mut sweep = end_angle - start_angle;
-        if cross_product >= 0.0 {
+        if turn_direction >= 0.0 {
             if sweep <= 0.0 {
                 sweep += 2.0 * std::f32::consts::PI;
             }
@@ -275,6 +288,10 @@ impl FradiusProcessor {
         let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
         let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
 
+        // 计算凸度值（基于 DLL 算法）
+        // bulge = tan(span_angle / 4)
+        let calculated_bulge = (sweep / 4.0).tan() as f64;
+
         let arc_info = ArcInfo::new(
             center,
             effective_radius,
@@ -287,6 +304,7 @@ impl FradiusProcessor {
         Some(FilletResult {
             tangent1: v_tangent1,
             tangent2: v_tangent2,
+            calculated_bulge,
             arc: Some(arc_info),
             telemetry,
         })
@@ -296,7 +314,6 @@ impl FradiusProcessor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use approx::assert_relative_eq;
 
     #[test]
     fn test_right_angle_fillet() {

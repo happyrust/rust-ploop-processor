@@ -36,18 +36,18 @@
     },
     {
       "center": {
-        "x": -198850.0,
-        "y": 181020.0
+        "x": -191274.90625,
+        "y": 173444.90625
       },
       "end_point": {
-        "x": -198850.0,
+        "x": -191274.90625,
         "y": 166020.0
       },
-      "radius": 15000.0,
+      "radius": 7424.9033203125,
       "start_angle": 0.0,
       "start_point": {
         "x": -183850.0,
-        "y": 181020.0
+        "y": 173444.90625
       },
       "sweep_angle": -1.5707963705062866
     },
@@ -84,6 +84,71 @@
         "y": 20390.0
       },
       "sweep_angle": -1.5707963705062866
+    }
+  ],
+  "fradius_reports": [
+    {
+      "effective_radius": 15000.0,
+      "fallback_reason": null,
+      "ratio": 0.9999993443489075,
+      "requested_radius": 15000.0,
+      "tangent_distance": 14999.990234375,
+      "tangent_distance_raw": 15000.0,
+      "vertex_index": 2
+    },
+    {
+      "effective_radius": 15000.0,
+      "fallback_reason": null,
+      "ratio": 1.0,
+      "requested_radius": 15000.0,
+      "tangent_distance": 15000.0,
+      "tangent_distance_raw": 15000.0,
+      "vertex_index": 4
+    },
+    {
+      "effective_radius": 7424.9033203125,
+      "fallback_reason": null,
+      "ratio": 1.0,
+      "requested_radius": 7424.9033203125,
+      "tangent_distance": 7424.9033203125,
+      "tangent_distance_raw": 7424.9033203125,
+      "vertex_index": 7
+    },
+    {
+      "effective_radius": 2268.965576171875,
+      "fallback_reason": "radius_validation",
+      "ratio": 1.0,
+      "requested_radius": 7424.9033203125,
+      "tangent_distance": 4949.935546875,
+      "tangent_distance_raw": 16198.0390625,
+      "vertex_index": 8
+    },
+    {
+      "effective_radius": 2145.231689453125,
+      "fallback_reason": "radius_validation",
+      "ratio": 0.9630789160728455,
+      "requested_radius": 7424.9033203125,
+      "tangent_distance": 4680.0,
+      "tangent_distance_raw": 16198.0390625,
+      "vertex_index": 9
+    },
+    {
+      "effective_radius": 15000.0,
+      "fallback_reason": null,
+      "ratio": 0.9999993443489075,
+      "requested_radius": 15000.0,
+      "tangent_distance": 14999.990234375,
+      "tangent_distance_raw": 15000.0,
+      "vertex_index": 12
+    },
+    {
+      "effective_radius": 15000.0,
+      "fallback_reason": null,
+      "ratio": 1.0,
+      "requested_radius": 15000.0,
+      "tangent_distance": 15000.0,
+      "tangent_distance_raw": 15000.0,
+      "vertex_index": 13
     }
   ],
   "intersections": [],
@@ -237,12 +302,12 @@
     {
       "fradius": null,
       "x": -183850.0,
-      "y": 181020.0,
+      "y": 173444.90625,
       "z": 0.0
     },
     {
       "fradius": null,
-      "x": -198850.0,
+      "x": -191274.90625,
       "y": 166020.0,
       "z": 0.0
     },
@@ -260,7 +325,13 @@
     },
     {
       "fradius": null,
-      "x": -224700.0,
+      "x": -221645.203125,
+      "y": 157065.5,
+      "z": 0.0
+    },
+    {
+      "fradius": null,
+      "x": -229380.0,
       "y": 153520.0,
       "z": 0.0
     },
@@ -307,11 +378,24 @@
       "z": 0.0
     }
   ],
+  "set2d_stage1_entries": [],
   "summary": {
     "arc_count": 5,
     "fradius_count": 7,
+    "fradius_fallbacks": {
+      "by_reason": {
+        "radius_validation": 2
+      },
+      "total": 2
+    },
     "intersection_count": 0,
     "original_vertex_count": 16,
-    "processed_vertex_count": 20
+    "processed_vertex_count": 21,
+    "set2d_stage1": {
+      "colinear_overlap": 0,
+      "endpoint_touch": 0,
+      "proper_crossing": 0,
+      "total": 0
+    }
   }
 }
