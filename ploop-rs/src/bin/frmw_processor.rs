@@ -3,7 +3,7 @@
 //! 解析并处理包含多个 PANEL 和 PLOOP 的 DBList 文件
 
 use anyhow::Result;
-use ploop_rs::{Framework, PloopProcessor, SvgGenerator};
+use ploop_rs::{processor::ProcessResult, Framework, PloopProcessor, SvgGenerator};
 use std::{env, fs::File, io::Write, path::Path};
 
 fn main() -> Result<()> {
@@ -66,6 +66,28 @@ fn main() -> Result<()> {
         println!("处理后顶点数: {}", result.processed_vertices.len());
         println!("生成圆弧数: {}", result.arcs.len());
 
+        if result.processed_vertices.len() > 1 {
+            let prof_label = format!("prof{}", idx + 1);
+            let start = &result.processed_vertices[0];
+            println!(
+                "{} := [ gmcprp rvec({:.5} , {:.5}) ]",
+                prof_label, start.x, start.y
+            );
+            for i in 1..result.processed_vertices.len() {
+                let point = &result.processed_vertices[i];
+                let bulge = result.bulges.get(i).copied().unwrap_or(0.0);
+                println!(
+                    "gmaspn {:.6}, rvec({:.5} , {:.5}), {}",
+                    bulge, point.x, point.y, prof_label
+                );
+            }
+            let closing_bulge = result.bulges.get(0).copied().unwrap_or(0.0);
+            println!(
+                "gmaesp {:.6}, rvec({:.5} , {:.5}), {}",
+                closing_bulge, start.x, start.y, prof_label
+            );
+        }
+
         // 生成 SVG
         let svg_file = output_dir.join(format!("{}_ploop_{}.svg", stem, idx + 1));
         let svg_gen = SvgGenerator::default();
@@ -90,6 +112,7 @@ fn main() -> Result<()> {
             },
             "original_vertices": result.original_vertices,
             "processed_vertices": result.processed_vertices,
+            "gm_profile": gm_profile_json(&result),
             "arcs": result.arcs.iter().map(|arc| {
                 serde_json::json!({
                     "center": {"x": arc.center.x, "y": arc.center.y},
@@ -139,4 +162,39 @@ fn main() -> Result<()> {
     println!("输出目录: {}", output_dir.display());
 
     Ok(())
+}
+
+fn gm_profile_json(result: &ProcessResult) -> serde_json::Value {
+    if result.processed_vertices.len() <= 1 {
+        return serde_json::json!({
+            "start_point": null,
+            "spans": [],
+            "close": null
+        });
+    }
+
+    let start = &result.processed_vertices[0];
+    let spans = result
+        .processed_vertices
+        .iter()
+        .enumerate()
+        .skip(1)
+        .take(result.processed_vertices.len().saturating_sub(1))
+        .map(|(i, v)| {
+            serde_json::json!({
+                "bulge": result.bulges.get(i).copied().unwrap_or(0.0),
+                "point": {"x": v.x, "y": v.y}
+            })
+        })
+        .collect::<Vec<_>>();
+    let close = serde_json::json!({
+        "bulge": result.bulges.get(0).copied().unwrap_or(0.0),
+        "point": {"x": start.x, "y": start.y}
+    });
+
+    serde_json::json!({
+        "start_point": {"x": start.x, "y": start.y},
+        "spans": spans,
+        "close": close
+    })
 }

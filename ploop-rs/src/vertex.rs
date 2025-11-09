@@ -47,6 +47,13 @@ impl Vertex {
         let dy = self.y - other.y;
         (dx * dx + dy * dy).sqrt()
     }
+
+    /// 计算到 Vec2 的距离
+    pub fn distance_to_vec2(&self, other: &Vec2) -> f32 {
+        let dx = self.x - other.x;
+        let dy = self.y - other.y;
+        (dx * dx + dy * dy).sqrt()
+    }
 }
 
 impl From<(f32, f32)> for Vertex {

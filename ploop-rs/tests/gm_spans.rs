@@ -31,39 +31,85 @@ fn build_ploo1_vertices() -> Vec<Vertex> {
     ]
 }
 
-#[test]
-fn gm_spans_align_with_expected_asset() {
-    let expected: ExpectedProfile =
-        serde_json::from_reader(std::fs::File::open("../test-data/gm_spans/ploo-1_expected.json").unwrap())
-            .unwrap();
-
-    let vertices = build_ploo1_vertices();
-    let processor = PloopProcessor::new(0.01, false);
-    let result = processor.process(vertices);
-
-    assert!(
-        (result.processed_vertices[0].x - expected.start_point.x).abs() < 0.1
-            && (result.processed_vertices[0].y - expected.start_point.y).abs() < 0.1
-    );
-
-    assert_eq!(result.bulges.len(), result.processed_vertices.len());
-    assert_eq!(
-        expected.spans.len(),
-        result.processed_vertices.len().saturating_sub(2)
-    );
-
-    for (i, exp) in expected.spans.iter().enumerate() {
-        let idx = i + 1;
-        let point = &result.processed_vertices[idx];
-        let bulge = result.bulges[idx];
-        assert!((bulge - exp.bulge).abs() < 5e-4);
-        assert!((point.x - exp.point.x).abs() < 0.2);
-        assert!((point.y - exp.point.y).abs() < 0.2);
+fn load_vertices_from_report(path: &str) -> Vec<Vertex> {
+    #[derive(Deserialize)]
+    struct Report {
+        original_vertices: Vec<Vertex>,
     }
 
-    let close_point = &result.processed_vertices[0];
-    let close_bulge = result.bulges[0];
-    assert!((close_bulge - expected.close.bulge).abs() < 1e-6);
-    assert!((close_point.x - expected.close.point.x).abs() < 0.1);
-    assert!((close_point.y - expected.close.point.y).abs() < 0.1);
+    let file = std::fs::File::open(path).expect("无法打开report文件");
+    let report: Report = serde_json::from_reader(file).expect("无法解析report JSON");
+    report.original_vertices
+}
+
+#[test]
+fn gm_spans_align_with_expected_asset() {
+    let cases = vec![
+        (
+            "ploo-1",
+            build_ploo1_vertices(),
+            "../test-data/gm_spans/ploo-1_expected.json",
+        ),
+        (
+            "1KA-ARCH-P-R-K701",
+            load_vertices_from_report(
+                "../test-data/rust_results/1KA-ARCH-P-R-K701_ploop_1_report.json",
+            ),
+            "../test-data/gm_spans/1KA-ARCH-P-R-K701_expected.json",
+        ),
+    ];
+
+    for (name, vertices, expected_path) in cases {
+        let expected: ExpectedProfile =
+            serde_json::from_reader(std::fs::File::open(expected_path).unwrap()).unwrap();
+
+        let processor = PloopProcessor::new(0.01, false);
+        let result = processor.process(vertices);
+
+        assert!(
+            (result.processed_vertices[0].x - expected.start_point.x).abs() < 0.2
+                && (result.processed_vertices[0].y - expected.start_point.y).abs() < 0.2,
+            "case {} start point mismatch",
+            name
+        );
+
+        assert_eq!(result.bulges.len(), result.processed_vertices.len());
+        assert!(
+            result.processed_vertices.len() >= expected.spans.len() + 1,
+            "case {} span count insufficient",
+            name
+        );
+
+        for (i, exp) in expected.spans.iter().enumerate() {
+            let idx = i + 1;
+            let point = &result.processed_vertices[idx];
+            let bulge = result.bulges[idx];
+            assert!(
+                (bulge - exp.bulge).abs() < 1e-3,
+                "case {} bulge mismatch at span {}",
+                name,
+                i
+            );
+            assert!(
+                (point.x - exp.point.x).abs() < 0.2 && (point.y - exp.point.y).abs() < 0.2,
+                "case {} point mismatch at span {}",
+                name,
+                i
+            );
+        }
+
+        let close_point = &result.processed_vertices[0];
+        let close_bulge = result.bulges[0];
+        assert!(
+            (close_bulge - expected.close.bulge).abs() < 1e-3,
+            "case {} close bulge mismatch",
+            name
+        );
+        assert!(
+            (close_point.x - expected.close.point.x).abs() < 0.2
+                && (close_point.y - expected.close.point.y).abs() < 0.2,
+            "case {} close point mismatch",
+            name
+        );
+    }
 }

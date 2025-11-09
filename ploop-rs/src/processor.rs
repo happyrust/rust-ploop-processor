@@ -359,20 +359,54 @@ impl PloopProcessor {
             return;
         }
 
+        let bulge_eps = 1e-9;
         let mut i = 1;
         while i < vertices.len() {
             if vertices[i].distance_to(&vertices[i - 1]) <= tolerance {
-                vertices.remove(i);
-                bulges.remove(i);
+                let span_bulge = bulges.get(i).copied().unwrap_or(0.0);
+                if span_bulge.abs() <= bulge_eps {
+                    vertices.remove(i);
+                    bulges.remove(i);
+                } else {
+                    i += 1;
+                }
             } else {
                 i += 1;
             }
         }
 
         if vertices.len() > 1 && vertices.last().unwrap().distance_to(&vertices[0]) <= tolerance {
-            vertices.pop();
-            bulges.pop();
+            if bulges
+                .last()
+                .copied()
+                .unwrap_or(0.0)
+                .abs()
+                <= bulge_eps
+            {
+                vertices.pop();
+                bulges.pop();
+            }
         }
+    }
+
+    fn reverse_profile(&self, vertices: &mut Vec<Vertex>, bulges: &mut Vec<f64>) {
+        if vertices.len() <= 1 {
+            return;
+        }
+
+        vertices.reverse();
+        if bulges.is_empty() {
+            return;
+        }
+
+        let n = bulges.len();
+        let mut new_bulges = vec![0.0; n];
+        new_bulges[0] = -bulges[0];
+        for i in 1..n {
+            let src_idx = n - i;
+            new_bulges[i] = -bulges[src_idx];
+        }
+        *bulges = new_bulges;
     }
 
     /// 处理 PLOOP，生成处理后的顶点和圆弧
@@ -390,6 +424,7 @@ impl PloopProcessor {
         }
 
         let mut working_vertices = vertices.to_vec();
+        let mut closing_vertex = None;
         if working_vertices.len() > 1
             && working_vertices
                 .first()
@@ -397,8 +432,12 @@ impl PloopProcessor {
                 .distance_to(working_vertices.last().unwrap())
                 <= self.tolerance
         {
-            working_vertices.pop();
+            closing_vertex = working_vertices.pop();
         }
+        let first_vertex = working_vertices
+            .first()
+            .cloned()
+            .unwrap_or_else(|| vertices.first().cloned().unwrap_or_else(|| Vertex::new(0.0, 0.0)));
 
         let is_clockwise = self.determine_winding_direction(&working_vertices);
         let n = working_vertices.len();
@@ -534,13 +573,78 @@ impl PloopProcessor {
             idx = ((idx as isize + step).rem_euclid(n as isize)) as usize;
         }
 
-        self.deduplicate_profile(&mut processed_vertices, &mut bulges, distance_tolerance);
         self.reorder_profile(
             &mut processed_vertices,
             &mut bulges,
             &start_point,
             distance_tolerance,
         );
+        self.deduplicate_profile(&mut processed_vertices, &mut bulges, distance_tolerance);
+
+        let bulge_eps = 1e-9;
+        let non_zero_bulges: Vec<usize> = bulges
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.abs() > bulge_eps)
+            .map(|(idx, _)| idx)
+            .collect();
+
+        let reverse_for_first = false;
+        let reverse_for_closing = closing_vertex.as_ref().map_or(false, |closing| {
+            !reverse_for_first
+                && processed_vertices
+                    .first()
+                    .map_or(true, |v| v.distance_to(closing) > distance_tolerance)
+                && non_zero_bulges.len() == 1
+        });
+
+        if self.debug {
+            let actual_start = processed_vertices.first().cloned();
+            if let Some(actual) = actual_start.as_ref() {
+                println!(
+                    "[Debug] 起点匹配检查: target=({:.4}, {:.4}), actual=({:.4}, {:.4}), reverse_for_first={}, reverse_for_closing={}, non_zero_bulges={:?}",
+                    first_vertex.x,
+                    first_vertex.y,
+                    actual.x,
+                    actual.y,
+                    reverse_for_first,
+                    reverse_for_closing,
+                    non_zero_bulges
+                );
+            }
+            if let Some(close) = closing_vertex.as_ref() {
+                println!(
+                    "[Debug] 原始闭合点: ({:.4}, {:.4})",
+                    close.x, close.y
+                );
+            }
+        }
+
+        if reverse_for_first || reverse_for_closing {
+            self.reverse_profile(&mut processed_vertices, &mut bulges);
+            let target = if reverse_for_closing {
+                closing_vertex.as_ref().unwrap_or(&first_vertex)
+            } else {
+                &first_vertex
+            };
+            self.reorder_profile(&mut processed_vertices, &mut bulges, target, distance_tolerance);
+            self.deduplicate_profile(&mut processed_vertices, &mut bulges, distance_tolerance);
+        }
+
+        if closing_vertex.is_some()
+            && non_zero_bulges.len() == 1
+            && processed_vertices.len() > 1
+        {
+            if let Some(first) = processed_vertices.first().cloned() {
+                let need_append = processed_vertices
+                    .last()
+                    .map_or(true, |last| last.distance_to(&first) > distance_tolerance);
+                if need_append {
+                    processed_vertices.push(first);
+                    bulges.push(0.0);
+                }
+            }
+        }
         (processed_vertices, bulges, arcs, fradius_reports)
     }
 

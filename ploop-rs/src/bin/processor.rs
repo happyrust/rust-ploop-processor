@@ -85,7 +85,7 @@ fn main() -> Result<()> {
             "prof_rs := [ gmcprp rvec({:.5} , {:.5}) ]",
             start.x, start.y
         );
-        for i in 1..result.processed_vertices.len() - 1 {
+        for i in 1..result.processed_vertices.len() {
             let pt = &result.processed_vertices[i];
             let bulge = result.bulges.get(i).copied().unwrap_or(0.0);
             println!(
@@ -130,7 +130,7 @@ fn main() -> Result<()> {
             .iter()
             .enumerate()
             .skip(1)
-            .take(result.processed_vertices.len().saturating_sub(2))
+            .take(result.processed_vertices.len().saturating_sub(1))
             .map(|(i, v)| {
                 serde_json::json!({
                     "bulge": result.bulges.get(i).copied().unwrap_or(0.0),

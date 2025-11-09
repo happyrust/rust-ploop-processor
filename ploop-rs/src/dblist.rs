@@ -28,32 +28,26 @@ impl Default for Orientation {
 
 impl Orientation {
     /// 从 ORI 行解析
-    /// 例如: "ORI Y is -Y and Z is Z"
+    /// 例如: "ORI Y is -Y and Z is Z" 或 "ORI Y is N 44.05 W and Z is U"
     pub fn parse(line: &str) -> Option<Self> {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() < 8 {
-            return None;
-        }
+        let line = line.trim_start_matches("ORI").trim();
+        let mut parts = line.split("and");
+        let y_part = parts.next()?.trim();
+        let z_part = parts.next()?.trim();
 
-        // 解析 Y 映射
-        let y_sign = if parts[3].starts_with('-') { -1.0 } else { 1.0 };
-        let y_axis_char = parts[3].trim_start_matches('-');
-        let y_axis = match y_axis_char {
-            "X" => Vec3::new(y_sign, 0.0, 0.0),
-            "Y" => Vec3::new(0.0, y_sign, 0.0),
-            "Z" => Vec3::new(0.0, 0.0, y_sign),
-            _ => return None,
-        };
+        let y_tokens: Vec<&str> = y_part
+            .trim_start_matches("Y is")
+            .trim()
+            .split_whitespace()
+            .collect();
+        let z_tokens: Vec<&str> = z_part
+            .trim_start_matches("Z is")
+            .trim()
+            .split_whitespace()
+            .collect();
 
-        // 解析 Z 映射
-        let z_sign = if parts[7].starts_with('-') { -1.0 } else { 1.0 };
-        let z_axis_char = parts[7].trim_start_matches('-');
-        let z_axis = match z_axis_char {
-            "X" => Vec3::new(z_sign, 0.0, 0.0),
-            "Y" => Vec3::new(0.0, z_sign, 0.0),
-            "Z" => Vec3::new(0.0, 0.0, z_sign),
-            _ => return None,
-        };
+        let y_axis = Self::parse_direction_tokens(&y_tokens)?;
+        let z_axis = Self::parse_direction_tokens(&z_tokens)?;
 
         Some(Self { y_axis, z_axis })
     }
@@ -65,6 +59,43 @@ impl Orientation {
 
         // 构建旋转矩阵（列向量）
         Mat3::from_cols(x_axis, self.y_axis, self.z_axis)
+    }
+
+    fn parse_direction_tokens(tokens: &[&str]) -> Option<Vec3> {
+        if tokens.is_empty() {
+            return None;
+        }
+        if tokens.len() == 1 {
+            return Some(Self::parse_axis(tokens[0])?);
+        }
+        if tokens.len() == 3 {
+            let dir1 = Self::parse_axis(tokens[0])?;
+            let angle = tokens[1].parse::<f32>().ok()? * std::f32::consts::PI / 180.0;
+            let dir2 = Self::parse_axis(tokens[2])?;
+            let vec = dir1 * angle.cos() + dir2 * angle.sin();
+            if vec.length_squared() > 0.0 {
+                return Some(vec.normalize());
+            }
+            return Some(vec);
+        }
+        None
+    }
+
+    fn parse_axis(token: &str) -> Option<Vec3> {
+        let (sign, axis) = if token.starts_with('-') {
+            (-1.0, &token[1..])
+        } else {
+            (1.0, token)
+        };
+        match axis {
+            "X" | "E" => Some(Vec3::new(sign, 0.0, 0.0)),
+            "W" => Some(Vec3::new(-sign, 0.0, 0.0)),
+            "Y" | "N" => Some(Vec3::new(0.0, sign, 0.0)),
+            "S" => Some(Vec3::new(0.0, -sign, 0.0)),
+            "Z" | "U" => Some(Vec3::new(0.0, 0.0, sign)),
+            "D" => Some(Vec3::new(0.0, 0.0, -sign)),
+            _ => None,
+        }
     }
 }
 
@@ -126,6 +157,12 @@ impl Panel {
     pub fn transform_to_world(&self, local_pos: Vec3) -> Vec3 {
         let transform = self.orientation.to_transform_matrix();
         self.position + transform * local_pos
+    }
+
+    /// 将世界坐标转换为面板局部坐标
+    pub fn transform_to_local(&self, world_pos: Vec3) -> Vec3 {
+        let transform = self.orientation.to_transform_matrix();
+        transform.transpose() * (world_pos - self.position)
     }
 }
 
@@ -272,23 +309,23 @@ impl Framework {
         let mut z = 0.0;
 
         let mut i = 1;
-        while i < parts.len() {
-            if i + 1 < parts.len() {
-                let axis = parts[i];
-                let value_str = parts[i + 1];
+        while i + 1 < parts.len() {
+            let axis = parts[i];
+            let value_str = parts[i + 1];
 
-                if let Some(value) = Self::parse_dimension_value(value_str) {
-                    match axis {
-                        "X" => x = value,
-                        "Y" => y = value,
-                        "Z" => z = value,
-                        _ => {}
-                    }
+            if let Some(value) = Self::parse_dimension_value(value_str) {
+                match axis {
+                    "X" | "E" => x = value,
+                    "W" => x = -value,
+                    "Y" | "N" => y = value,
+                    "S" => y = -value,
+                    "Z" | "U" => z = value,
+                    "D" => z = -value,
+                    _ => {}
                 }
-                i += 2;
-            } else {
-                break;
             }
+
+            i += 2;
         }
 
         Some(Vec3::new(x, y, z))
@@ -326,12 +363,12 @@ impl Framework {
                 let mut vertices = Vec::new();
 
                 for pavert in &ploop.vertices {
-                    // 将局部坐标转换为世界坐标
-                    let world_pos = panel.transform_to_world(pavert.pos);
-
-                    // 创建顶点（只使用 XY 平面）
-                    let vertex =
-                        Vertex::with_fradius(world_pos.x, world_pos.y, world_pos.z, pavert.fradius);
+                    let vertex = Vertex::with_fradius(
+                        pavert.pos.x,
+                        pavert.pos.y,
+                        pavert.pos.z,
+                        pavert.fradius,
+                    );
 
                     vertices.push(vertex);
                 }

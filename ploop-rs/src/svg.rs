@@ -223,10 +223,11 @@ impl SvgGenerator {
     where
         F: Fn(f32, f32) -> (f32, f32),
     {
-        let mut arc_map = std::collections::HashMap::new();
+        use std::collections::HashMap;
+        let mut arc_map: HashMap<usize, (ArcInfo, bool)> = HashMap::new();
         for arc in arcs {
-            if let Some((start_idx, end_idx)) = self.find_arc_indices(vertices, arc) {
-                arc_map.insert((start_idx, end_idx), arc);
+            if let Some((span_idx, reversed)) = self.match_arc_to_span(vertices, arc) {
+                arc_map.insert(span_idx, (arc.clone(), reversed));
             }
         }
 
@@ -237,10 +238,12 @@ impl SvgGenerator {
 
         for i in 0..vertices.len() {
             let next_i = (i + 1) % vertices.len();
-            if let Some(arc) = arc_map.get(&(i, next_i)) {
-                let (tx_end, ty_end) = transform(arc.end_point.x, arc.end_point.y);
+            if let Some((arc, reversed)) = arc_map.get(&i) {
+                let target_point = &vertices[next_i];
+                let (tx_end, ty_end) = transform(target_point.x, target_point.y);
                 let large_arc = if arc.large_arc { 1 } else { 0 };
-                let svg_sweep_flag = if arc.sweep_flag { 0 } else { 1 };
+                let sweep_bool = if *reversed { !arc.sweep_flag } else { arc.sweep_flag };
+                let svg_sweep_flag = if sweep_bool { 0 } else { 1 };
                 let scaled_radius = arc.radius * scale;
                 path_parts.push(format!(
                     "A {:.2},{:.2} 0 {} {} {:.2},{:.2}",
@@ -257,32 +260,25 @@ impl SvgGenerator {
         path_parts.join(" ")
     }
 
-    /// 查找圆弧在顶点列表中的索引
-    fn find_arc_indices(&self, vertices: &[Vertex], arc: &ArcInfo) -> Option<(usize, usize)> {
-        let mut best_start = (None, f32::MAX);
-        let mut best_end = (None, f32::MAX);
-
-        for (i, v) in vertices.iter().enumerate() {
-            let dist_start =
-                ((v.x - arc.start_point.x).powi(2) + (v.y - arc.start_point.y).powi(2)).sqrt();
-            if dist_start < best_start.1 {
-                best_start = (Some(i), dist_start);
+    /// 匹配圆弧到具体的相邻顶点跨度
+    fn match_arc_to_span(&self, vertices: &[Vertex], arc: &ArcInfo) -> Option<(usize, bool)> {
+        let tolerance = 0.2_f32;
+        let n = vertices.len();
+        for i in 0..n {
+            let start = &vertices[i];
+            let end = &vertices[(i + 1) % n];
+            let dist_direct = start.distance_to_vec2(&arc.start_point)
+                + end.distance_to_vec2(&arc.end_point);
+            if dist_direct < tolerance {
+                return Some((i, false));
             }
-
-            let dist_end =
-                ((v.x - arc.end_point.x).powi(2) + (v.y - arc.end_point.y).powi(2)).sqrt();
-            if dist_end < best_end.1 {
-                best_end = (Some(i), dist_end);
+            let dist_reverse = start.distance_to_vec2(&arc.end_point)
+                + end.distance_to_vec2(&arc.start_point);
+            if dist_reverse < tolerance {
+                return Some((i, true));
             }
         }
-
-        let start_idx = best_start.0.filter(|_| best_start.1 < 0.1);
-        let end_idx = best_end.0.filter(|_| best_end.1 < 0.1);
-
-        match (start_idx, end_idx) {
-            (Some(s), Some(e)) => Some((s, e)),
-            _ => None,
-        }
+        None
     }
 
     /// 添加图例
