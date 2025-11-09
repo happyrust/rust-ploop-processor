@@ -1,0 +1,45 @@
+
+NEW PLOOP
+HEIG 2550mm
+SJUS DBOT
+
+NEW PAVERT
+POS X 0mm Y 0.05mm Z 0mm
+BUIL false
+SHOP false
+
+END
+NEW PAVERT
+POS X -1604.77mm Y -0.65mm Z 0mm
+BUIL false
+SHOP false
+FRAD 2778.67mm
+
+END
+NEW PAVERT
+POS X -3210mm Y 2778.67mm Z 0mm
+BUIL false
+SHOP false
+FRAD 2778.67mm
+
+END
+NEW PAVERT
+POS X -1604.77mm Y 5558.05mm Z 0mm
+BUIL false
+SHOP false
+FRAD 2778.67mm
+
+END
+NEW PAVERT
+POS X 0mm Y 5557.34mm Z 0mm
+BUIL false
+SHOP false
+
+END
+NEW PAVERT
+POS X 0mm Y 0.05mm Z 0mm
+BUIL false
+SHOP false
+
+END
+END

@@ -62,7 +62,7 @@ impl Orientation {
     pub fn to_transform_matrix(&self) -> Mat3 {
         // 计算 X 轴（叉乘）
         let x_axis = self.y_axis.cross(self.z_axis);
-        
+
         // 构建旋转矩阵（列向量）
         Mat3::from_cols(x_axis, self.y_axis, self.z_axis)
     }
@@ -137,9 +137,7 @@ pub struct Framework {
 
 impl Framework {
     pub fn new() -> Self {
-        Self {
-            panels: Vec::new(),
-        }
+        Self { panels: Vec::new() }
     }
 
     /// 从文件加载
@@ -158,7 +156,7 @@ impl Framework {
 
         for line in content.lines() {
             let line = line.trim();
-            
+
             // 跳过注释和空行
             if line.is_empty() || line.starts_with("--") || line.starts_with("$S") {
                 continue;
@@ -278,7 +276,7 @@ impl Framework {
             if i + 1 < parts.len() {
                 let axis = parts[i];
                 let value_str = parts[i + 1];
-                
+
                 if let Some(value) = Self::parse_dimension_value(value_str) {
                     match axis {
                         "X" => x = value,
@@ -326,19 +324,15 @@ impl Framework {
         for panel in &self.panels {
             for ploop in &panel.ploops {
                 let mut vertices = Vec::new();
-                
+
                 for pavert in &ploop.vertices {
                     // 将局部坐标转换为世界坐标
                     let world_pos = panel.transform_to_world(pavert.pos);
-                    
+
                     // 创建顶点（只使用 XY 平面）
-                    let vertex = Vertex::with_fradius(
-                        world_pos.x,
-                        world_pos.y,
-                        world_pos.z,
-                        pavert.fradius,
-                    );
-                    
+                    let vertex =
+                        Vertex::with_fradius(world_pos.x, world_pos.y, world_pos.z, pavert.fradius);
+
                     vertices.push(vertex);
                 }
 
@@ -393,12 +387,11 @@ mod tests {
     fn test_panel_transform() {
         let mut panel = Panel::new();
         panel.position = Vec3::new(100.0, 200.0, 0.0);
-        
+
         let local_pos = Vec3::new(10.0, 20.0, 0.0);
         let world_pos = panel.transform_to_world(local_pos);
-        
+
         assert_relative_eq!(world_pos.x, 110.0);
         assert_relative_eq!(world_pos.y, 220.0);
     }
 }
-

@@ -50,6 +50,27 @@ impl FradiusProcessor {
         Self { tolerance }
     }
 
+    /// 计算经过切点且垂直于原边的两条直线交点
+    fn intersect_tangent_normals(
+        tangent1: Vec2,
+        edge1_dir: Vec2,
+        tangent2: Vec2,
+        edge2_dir: Vec2,
+        tolerance: f32,
+    ) -> Option<Vec2> {
+        let normal1 = Vec2::new(-edge1_dir.y, edge1_dir.x);
+        let normal2 = Vec2::new(-edge2_dir.y, edge2_dir.x);
+        let denom = normal1.perp_dot(normal2);
+
+        if denom.abs() < tolerance {
+            return None;
+        }
+
+        let diff = tangent2 - tangent1;
+        let t = diff.perp_dot(normal2) / denom;
+        Some(tangent1 + normal1 * t)
+    }
+
     /// 计算圆角弧线
     ///
     /// # Arguments
@@ -121,9 +142,9 @@ impl FradiusProcessor {
             tangent_distance / original_distance
         };
 
-        let mut effective_radius = radius;
+        let mut adjusted_radius = radius;
         if ratio < 0.999 {
-            effective_radius = tangent_distance * tan_half_angle;
+            adjusted_radius = tangent_distance * tan_half_angle;
         }
 
         // 如果切点距离被严重限制（小于理论值的20%），使用回退机制
@@ -131,7 +152,7 @@ impl FradiusProcessor {
 
         let mut telemetry = FilletTelemetry {
             requested_radius: radius,
-            effective_radius,
+            effective_radius: adjusted_radius,
             tangent_distance_raw: original_distance,
             tangent_distance,
             ratio,
@@ -151,10 +172,10 @@ impl FradiusProcessor {
                 "    ⚠️  切点距离限制: {:.2} → {:.2}mm",
                 original_distance, tangent_distance
             );
-            if (radius - effective_radius).abs() > self.tolerance {
+            if (radius - adjusted_radius).abs() > self.tolerance {
                 println!(
                     "       调整圆角半径: {:.2}mm → {:.2}mm",
-                    radius, effective_radius
+                    radius, adjusted_radius
                 );
             }
         }
@@ -164,19 +185,8 @@ impl FradiusProcessor {
         let tangent1 = vertex_pos - v1_norm * tangent_distance;
         let tangent2 = vertex_pos + v2_norm * tangent_distance;
 
-        // 计算角平分线（使用入射边的反向向量）
-        let in_dir = -v1_norm;
-        let out_dir = v2_norm;
-        let bisector_raw = in_dir + out_dir;
-        if bisector_raw.length() < self.tolerance {
-            return None;
-        }
-        let bisector = bisector_raw.normalize();
-
         // 判断凸凹性（叉积）
-        let cross_product = in_dir.perp_dot(out_dir);
         let turn_direction = v1_norm.perp_dot(v2_norm); // 实际行进方向（prev→vertex→next）
-        let radius_sign = if cross_product >= 0.0 { 1.0 } else { -1.0 };
 
         // 如果使用回退机制，生成直线段的切点
         if use_fallback {
@@ -206,55 +216,63 @@ impl FradiusProcessor {
             });
         }
 
-        // 计算圆心
-        let sin_half = half_angle.sin();
-        if sin_half.abs() < self.tolerance {
-            return None;
-        }
-        let center_dist = effective_radius / sin_half;
-        let center = vertex_pos + bisector * center_dist * radius_sign;
+        // 计算圆心：取两条过切点的法线交点
+        let center = match Self::intersect_tangent_normals(
+            tangent1,
+            v1_norm,
+            tangent2,
+            v2_norm,
+            self.tolerance,
+        ) {
+            Some(center) => center,
+            None => {
+                println!("    ⚠️  切点法线平行，使用回退机制");
+                let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
+                let tangent1 = vertex_pos - v1_norm * fallback_dist;
+                let tangent2 = vertex_pos + v2_norm * fallback_dist;
+                let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
+                let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
 
-        // 验证圆弧的实际半径
+                telemetry.fallback_reason = Some(FallbackReason::RadiusValidation);
+                telemetry.tangent_distance = fallback_dist;
+                telemetry.effective_radius = fallback_dist * tan_half_angle;
+
+                return Some(FilletResult {
+                    tangent1: v_tangent1,
+                    tangent2: v_tangent2,
+                    calculated_bulge: 0.0,
+                    arc: None,
+                    telemetry,
+                });
+            }
+        };
+
         let actual_radius_start = tangent1.distance(center);
         let actual_radius_end = tangent2.distance(center);
 
-        let radius_error_start = (actual_radius_start - effective_radius).abs();
-        let radius_error_end = (actual_radius_end - effective_radius).abs();
-
-        // 如果实际半径偏差过大，使用回退机制
-        if radius_error_start > effective_radius * 0.01
-            || radius_error_end > effective_radius * 0.01
-        {
-            println!("    ⚠️  圆弧半径验证失败，使用回退机制:");
-            println!("       期望半径: {:.2}mm", effective_radius);
-            println!(
-                "       起点实际半径: {:.2}mm (误差 {:.2}mm)",
-                actual_radius_start, radius_error_start
-            );
-            println!(
-                "       终点实际半径: {:.2}mm (误差 {:.2}mm)",
-                actual_radius_end, radius_error_end
-            );
-
-            let fallback_dist = (len1 * 0.3).min(len2 * 0.3);
+        if (actual_radius_start - actual_radius_end).abs() > self.tolerance * 10.0 {
+            println!("    ⚠️  切点半径不一致，使用回退机制");
+            let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
             let tangent1 = vertex_pos - v1_norm * fallback_dist;
             let tangent2 = vertex_pos + v2_norm * fallback_dist;
-
             let v_tangent1 = Vertex::with_fradius(tangent1.x, tangent1.y, vertex.z, None);
             let v_tangent2 = Vertex::with_fradius(tangent2.x, tangent2.y, vertex.z, None);
 
-            println!("       回退切点距离: {:.2}mm", fallback_dist);
             telemetry.fallback_reason = Some(FallbackReason::RadiusValidation);
             telemetry.tangent_distance = fallback_dist;
             telemetry.effective_radius = fallback_dist * tan_half_angle;
+
             return Some(FilletResult {
                 tangent1: v_tangent1,
                 tangent2: v_tangent2,
-                calculated_bulge: 0.0, // 回退模式使用直线段
+                calculated_bulge: 0.0,
                 arc: None,
                 telemetry,
             });
         }
+
+        let actual_radius = (actual_radius_start + actual_radius_end) * 0.5;
+        telemetry.effective_radius = actual_radius;
 
         // 计算角度
         let start_angle = (tangent1.y - center.y).atan2(tangent1.x - center.x);
@@ -294,7 +312,7 @@ impl FradiusProcessor {
 
         let arc_info = ArcInfo::new(
             center,
-            effective_radius,
+            actual_radius,
             tangent1,
             tangent2,
             start_angle,

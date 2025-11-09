@@ -2,20 +2,20 @@
   "arcs": [
     {
       "center": {
-        "x": 0.0,
-        "y": 21000.0
+        "x": -0.009765625,
+        "y": 20999.990234375
       },
       "end_point": {
         "x": -15000.0,
         "y": 20999.990234375
       },
-      "radius": 15000.0,
-      "start_angle": -1.5707969665527344,
+      "radius": 14999.990234375,
+      "start_angle": -1.5707963705062866,
       "start_point": {
         "x": -0.009765625,
         "y": 6000.0
       },
-      "sweep_angle": -1.5707950592041016
+      "sweep_angle": -1.5707964897155762
     },
     {
       "center": {
@@ -43,7 +43,7 @@
         "x": -191274.90625,
         "y": 166020.0
       },
-      "radius": 7424.9033203125,
+      "radius": 7424.90625,
       "start_angle": 0.0,
       "start_point": {
         "x": -183850.0,
@@ -53,20 +53,54 @@
     },
     {
       "center": {
-        "x": -240300.0,
-        "y": 132520.0
+        "x": -197731.96875,
+        "y": 130682.6484375
+      },
+      "end_point": {
+        "x": -224503.03125,
+        "y": 153748.59375
+      },
+      "radius": 35337.34375,
+      "start_angle": 1.5707963705062866,
+      "start_point": {
+        "x": -197731.96875,
+        "y": 166020.0
+      },
+      "sweep_angle": 0.8596063852310181
+    },
+    {
+      "center": {
+        "x": -240299.984375,
+        "y": 187552.671875
+      },
+      "end_point": {
+        "x": -240299.984375,
+        "y": 153520.0
+      },
+      "radius": 34032.66796875,
+      "start_angle": -0.7111901640892029,
+      "start_point": {
+        "x": -214517.328125,
+        "y": 165338.328125
+      },
+      "sweep_angle": -0.8596062064170837
+    },
+    {
+      "center": {
+        "x": -240299.984375,
+        "y": 132520.015625
       },
       "end_point": {
         "x": -225300.0,
         "y": 132520.015625
       },
-      "radius": 15000.0,
-      "start_angle": 1.5707952976226807,
+      "radius": 14999.984375,
+      "start_angle": 1.5707963705062866,
       "start_point": {
         "x": -240299.984375,
         "y": 147520.0
       },
-      "sweep_angle": -1.5707942247390747
+      "sweep_angle": -1.5707963705062866
     },
     {
       "center": {
@@ -88,7 +122,7 @@
   ],
   "fradius_reports": [
     {
-      "effective_radius": 15000.0,
+      "effective_radius": 14999.990234375,
       "fallback_reason": null,
       "ratio": 0.9999993443489075,
       "requested_radius": 15000.0,
@@ -106,7 +140,7 @@
       "vertex_index": 4
     },
     {
-      "effective_radius": 7424.9033203125,
+      "effective_radius": 7424.90625,
       "fallback_reason": null,
       "ratio": 1.0,
       "requested_radius": 7424.9033203125,
@@ -115,25 +149,25 @@
       "vertex_index": 7
     },
     {
-      "effective_radius": 2268.965576171875,
-      "fallback_reason": "radius_validation",
+      "effective_radius": 35337.34375,
+      "fallback_reason": null,
       "ratio": 1.0,
       "requested_radius": 7424.9033203125,
-      "tangent_distance": 4949.935546875,
+      "tangent_distance": 16198.0390625,
       "tangent_distance_raw": 16198.0390625,
       "vertex_index": 8
     },
     {
-      "effective_radius": 2145.231689453125,
-      "fallback_reason": "radius_validation",
+      "effective_radius": 34032.66796875,
+      "fallback_reason": null,
       "ratio": 0.9630789160728455,
       "requested_radius": 7424.9033203125,
-      "tangent_distance": 4680.0,
+      "tangent_distance": 15599.990234375,
       "tangent_distance_raw": 16198.0390625,
       "vertex_index": 9
     },
     {
-      "effective_radius": 15000.0,
+      "effective_radius": 14999.984375,
       "fallback_reason": null,
       "ratio": 0.9999993443489075,
       "requested_radius": 15000.0,
@@ -313,31 +347,25 @@
     },
     {
       "fradius": null,
-      "x": -208980.0625,
+      "x": -197731.96875,
       "y": 166020.0,
       "z": 0.0
     },
     {
       "fradius": null,
-      "x": -217161.0,
-      "y": 162270.0,
+      "x": -224503.03125,
+      "y": 153748.59375,
       "z": 0.0
     },
     {
       "fradius": null,
-      "x": -221645.203125,
-      "y": 157065.5,
+      "x": -214517.328125,
+      "y": 165338.328125,
       "z": 0.0
     },
     {
       "fradius": null,
-      "x": -229380.0,
-      "y": 153520.0,
-      "z": 0.0
-    },
-    {
-      "fradius": null,
-      "x": -240300.0,
+      "x": -240299.984375,
       "y": 153520.0,
       "z": 0.0
     },
@@ -380,17 +408,15 @@
   ],
   "set2d_stage1_entries": [],
   "summary": {
-    "arc_count": 5,
+    "arc_count": 7,
     "fradius_count": 7,
     "fradius_fallbacks": {
-      "by_reason": {
-        "radius_validation": 2
-      },
-      "total": 2
+      "by_reason": {},
+      "total": 0
     },
     "intersection_count": 0,
     "original_vertex_count": 16,
-    "processed_vertex_count": 21,
+    "processed_vertex_count": 20,
     "set2d_stage1": {
       "colinear_overlap": 0,
       "endpoint_touch": 0,

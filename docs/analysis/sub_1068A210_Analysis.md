@@ -176,7 +176,39 @@ if (sub_1068E8E0(&ref, 1)) {
     } while (sub_1068E8E0(&ref, 0));
 }
 sub_1068D9B0();
+
+
+## sub_106A0F70 — 几何体创建调度器
+
+### 函数定位
+- **地址**: `0x106A0F70`
+- **角色**: PLOOP/几何创建相关流程的入口，负责根据元素类型（825961）等哈希值把流程调度到 `sub_1068A210`，并将最终几何体 ID 传给调用者。
+- **参数猜测**: `(int element_type_hash, int flags)`，IDA 中 `v6` 会沿用到 `sub_1068A210`，代表操作标志或状态。
+
+### 典型控制流
+从反汇编里看到 `case 837961`（PLOOP）分支会执行：
+
+```cpp
+unsigned int __cdecl sub_106A0F70(int element_hash, int flags)
+{
+    unsigned int result = 0;
+    switch (element_hash) {
+    case 837961:  // PLOOP 主轮廓
+        // 调用核心实现，并把 ExtrusionGroup ID 返回给上层
+        result = sub_1068A210(element_hash, flags);
+        break;
+    default:
+        // 其他元素类型暂时记录为 0
+        break;
+    }
+    return result;
+}
 ```
+
+`result` 对应 IDA 里的 `v64`，`sub_106A0F70` 本质上是一个“元素类型 → 几何创建”的 switch dispatch。除了 PLOOP 外，其他 `case` 可能对应 HOLE、带偏移的子元素或组合，目前只捕获到 `case 837961`。
+
+### 调用关系说明
+- `sub_106A0F70` 通常由更高层的 GM/DB 调度（例如在 `case 837961` 里直接跳转），如果 `element_hash` 不是 PLOOP，则直接返回 0，避免走到 `sub_1068A210` 的复杂逻辑。
 
 ## 关键子函数
 
@@ -256,6 +288,19 @@ sub_1068A210 → createGeometryFromPloop_thunk
 sub_10695FB0 → createGeometryFromPloop
 ```
 
+### 调度入口重命名建议
+
+为 `sub_106A0F70` 重命名为 `dispatchElementGeometryCreation` 能更好表达它的职责：它根据 `element_hash` 在 switch-case 中选取对应的创建路径，只有 `case 837961`（PLOOP）才真正调用 `sub_1068A210`。
+
+```cpp
+unsigned int dispatchElementGeometryCreation(int element_hash, int flags);
+```
+
+**理由**:
+1. 保持 `create...` 系列命名的一致性，`dispatch...` 表达本函数“调度/入口”的语义；
+2. 方便在 IDA 中快速定位“元素类型 → 几何体处理”的桥梁；
+3. 新名称对比 `sub_106A0F70` 更易让 Rust 实现参考该层次的控制流。
+
 ## 与 Rust 实现的对应关系
 
 ### 当前 Rust 实现
@@ -311,5 +356,3 @@ impl PloopProcessor {
 5. 应用变换和组合操作
 
 该函数是 PLOOP 到 3D 几何体转换的关键环节，值得深入分析和在 Rust 实现中参考。
-
-

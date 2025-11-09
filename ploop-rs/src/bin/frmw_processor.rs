@@ -29,10 +29,10 @@ fn main() -> Result<()> {
     // 解析 DBList 文件
     println!("\n🔍 解析 DBList 文件...");
     let framework = Framework::from_file(input_path)?;
-    
+
     println!("✅ 解析完成:");
     println!("  - PANEL 数量: {}", framework.panels.len());
-    
+
     let total_ploops: usize = framework.panels.iter().map(|p| p.ploops.len()).sum();
     println!("  - PLOOP 总数: {}", total_ploops);
 
@@ -51,7 +51,7 @@ fn main() -> Result<()> {
     let stem = input_path.file_stem().unwrap().to_str().unwrap();
 
     println!("\n🔄 处理 PLOOP...");
-    
+
     for (idx, vertices) in vertex_lists.iter().enumerate() {
         println!("\n--- PLOOP {} ---", idx + 1);
         println!("原始顶点数: {}", vertices.len());
@@ -62,13 +62,9 @@ fn main() -> Result<()> {
 
         // 处理
         let result = processor.process(vertices.clone());
-        
+
         println!("处理后顶点数: {}", result.processed_vertices.len());
         println!("生成圆弧数: {}", result.arcs.len());
-
-        if !result.intersections.is_empty() {
-            println!("⚠️  检测到 {} 个交叉点", result.intersections.len());
-        }
 
         // 生成 SVG
         let svg_file = output_dir.join(format!("{}_ploop_{}.svg", stem, idx + 1));
@@ -79,7 +75,7 @@ fn main() -> Result<()> {
             Some(&result.original_vertices),
             &svg_file,
         )?;
-        
+
         println!("✅ SVG已生成: {}", svg_file.display());
 
         // 生成报告
@@ -91,7 +87,6 @@ fn main() -> Result<()> {
                 "processed_vertex_count": result.processed_vertices.len(),
                 "arc_count": result.arcs.len(),
                 "fradius_count": result.original_vertices.iter().filter(|v| v.has_fradius()).count(),
-                "intersection_count": result.intersections.len(),
             },
             "original_vertices": result.original_vertices,
             "processed_vertices": result.processed_vertices,
@@ -105,18 +100,11 @@ fn main() -> Result<()> {
                     "end_point": {"x": arc.end_point.x, "y": arc.end_point.y}
                 })
             }).collect::<Vec<_>>(),
-            "intersections": result.intersections.iter().map(|inter| {
-                serde_json::json!({
-                    "edge1": inter.edge1,
-                    "edge2": inter.edge2,
-                    "point": {"x": inter.point.x, "y": inter.point.y}
-                })
-            }).collect::<Vec<_>>(),
         });
 
         let mut report_output = File::create(&report_file)?;
         report_output.write_all(serde_json::to_string_pretty(&report)?.as_bytes())?;
-        
+
         println!("✅ 报告已生成: {}", report_file.display());
     }
 
@@ -124,7 +112,7 @@ fn main() -> Result<()> {
     if vertex_lists.len() > 1 {
         println!("\n🔄 生成组合视图...");
         let combined_svg_file = output_dir.join(format!("{}_combined.svg", stem));
-        
+
         let mut all_processed = Vec::new();
         let mut all_arcs = Vec::new();
         let mut all_original = Vec::new();
@@ -143,7 +131,7 @@ fn main() -> Result<()> {
             Some(&all_original),
             &combined_svg_file,
         )?;
-        
+
         println!("✅ 组合SVG已生成: {}", combined_svg_file.display());
     }
 
@@ -152,4 +140,3 @@ fn main() -> Result<()> {
 
     Ok(())
 }
-
