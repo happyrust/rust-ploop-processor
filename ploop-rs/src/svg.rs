@@ -223,72 +223,33 @@ impl SvgGenerator {
     where
         F: Fn(f32, f32) -> (f32, f32),
     {
-        // 建立圆弧映射
         let mut arc_map = std::collections::HashMap::new();
         for arc in arcs {
             if let Some((start_idx, end_idx)) = self.find_arc_indices(vertices, arc) {
-                arc_map.insert(start_idx, (arc, end_idx));
+                arc_map.insert((start_idx, end_idx), arc);
             }
         }
 
         let mut path_parts = Vec::new();
-
-        // 起点
         let v0 = &vertices[0];
         let (tx0, ty0) = transform(v0.x, v0.y);
         path_parts.push(format!("M {:.2},{:.2}", tx0, ty0));
 
-        let mut i = 0;
-        let mut processed = std::collections::HashSet::new();
-        processed.insert(0);
-
-        while processed.len() < vertices.len() {
+        for i in 0..vertices.len() {
             let next_i = (i + 1) % vertices.len();
-
-            if let Some((arc, end_i)) = arc_map.get(&next_i) {
-                if !processed.contains(&next_i) {
-                    // 移动到圆弧起点
-                    let v_start = &vertices[next_i];
-                    let (tx_start, ty_start) = transform(v_start.x, v_start.y);
-                    path_parts.push(format!("L {:.2},{:.2}", tx_start, ty_start));
-                    processed.insert(next_i);
-
-                    // 添加圆弧
-                    let (tx_end, ty_end) = transform(arc.end_point.x, arc.end_point.y);
-                    let large_arc = if arc.large_arc { 1 } else { 0 };
-                    let svg_sweep_flag = if arc.sweep_flag { 0 } else { 1 }; // Y轴翻转需要反向
-                    let scaled_radius = arc.radius * scale;
-                    path_parts.push(format!(
-                        "A {:.2},{:.2} 0 {} {} {:.2},{:.2}",
-                        scaled_radius, scaled_radius, large_arc, svg_sweep_flag, tx_end, ty_end
-                    ));
-
-                    processed.insert(*end_i);
-                    i = *end_i;
-                    continue;
-                }
-            }
-
-            if !processed.contains(&next_i) {
+            if let Some(arc) = arc_map.get(&(i, next_i)) {
+                let (tx_end, ty_end) = transform(arc.end_point.x, arc.end_point.y);
+                let large_arc = if arc.large_arc { 1 } else { 0 };
+                let svg_sweep_flag = if arc.sweep_flag { 0 } else { 1 };
+                let scaled_radius = arc.radius * scale;
+                path_parts.push(format!(
+                    "A {:.2},{:.2} 0 {} {} {:.2},{:.2}",
+                    scaled_radius, scaled_radius, large_arc, svg_sweep_flag, tx_end, ty_end
+                ));
+            } else {
                 let v_next = &vertices[next_i];
                 let (tx_next, ty_next) = transform(v_next.x, v_next.y);
                 path_parts.push(format!("L {:.2},{:.2}", tx_next, ty_next));
-                processed.insert(next_i);
-                i = next_i;
-            } else {
-                // 寻找下一个未处理的顶点
-                let mut found = false;
-                for j in 1..vertices.len() {
-                    let candidate = (i + j) % vertices.len();
-                    if !processed.contains(&candidate) {
-                        i = (candidate + vertices.len() - 1) % vertices.len();
-                        found = true;
-                        break;
-                    }
-                }
-                if !found {
-                    break;
-                }
             }
         }
 
@@ -298,22 +259,25 @@ impl SvgGenerator {
 
     /// 查找圆弧在顶点列表中的索引
     fn find_arc_indices(&self, vertices: &[Vertex], arc: &ArcInfo) -> Option<(usize, usize)> {
-        let mut start_idx = None;
-        let mut end_idx = None;
+        let mut best_start = (None, f32::MAX);
+        let mut best_end = (None, f32::MAX);
 
         for (i, v) in vertices.iter().enumerate() {
             let dist_start =
                 ((v.x - arc.start_point.x).powi(2) + (v.y - arc.start_point.y).powi(2)).sqrt();
-            if dist_start < 0.1 {
-                start_idx = Some(i);
+            if dist_start < best_start.1 {
+                best_start = (Some(i), dist_start);
             }
 
             let dist_end =
                 ((v.x - arc.end_point.x).powi(2) + (v.y - arc.end_point.y).powi(2)).sqrt();
-            if dist_end < 0.1 {
-                end_idx = Some(i);
+            if dist_end < best_end.1 {
+                best_end = (Some(i), dist_end);
             }
         }
+
+        let start_idx = best_start.0.filter(|_| best_start.1 < 0.1);
+        let end_idx = best_end.0.filter(|_| best_end.1 < 0.1);
 
         match (start_idx, end_idx) {
             (Some(s), Some(e)) => Some((s, e)),

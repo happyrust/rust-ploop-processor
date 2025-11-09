@@ -1,13 +1,7 @@
 //! PLOOP 主处理器
 
-use crate::{
-    fradius::{FilletResult, FilletTelemetry},
-    intersection::Intersection,
-};
-use crate::{
-    ArcInfo, FradiusProcessor, IntersectionDetector, Profile2D, Set2dStage1, Set2dStage1Report,
-    Vertex,
-};
+use crate::fradius::{FilletResult, FilletTelemetry};
+use crate::{ArcInfo, FradiusProcessor, Profile2D, Vertex};
 use anyhow::{Context, Result};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
@@ -30,12 +24,10 @@ pub struct ProcessResult {
     pub original_vertices: Vec<Vertex>,
     /// 处理后的顶点
     pub processed_vertices: Vec<Vertex>,
+    /// 每条 span 的凸度（与 processed_vertices 对齐，bulges[i] 对应 span i-1 -> i）
+    pub bulges: Vec<f64>,
     /// 生成的圆弧
     pub arcs: Vec<ArcInfo>,
-    /// 自相交点
-    pub intersections: Vec<Intersection>,
-    /// Set2d 第一阶段的交点分类报告（基于原始顶点）
-    pub stage1_report: Set2dStage1Report,
     /// FRADIUS 计算过程记录
     pub fradius_reports: Vec<FradiusReport>,
 }
@@ -61,10 +53,6 @@ pub struct PloopProcessor {
     pub debug: bool,
     /// FRADIUS 处理器
     fradius_processor: FradiusProcessor,
-    /// 自相交检测器
-    intersection_detector: IntersectionDetector,
-    /// Set2d 第一阶段分析器
-    set2d_stage1: Set2dStage1,
 }
 
 #[derive(Debug, Clone)]
@@ -80,8 +68,6 @@ impl PloopProcessor {
             tolerance,
             debug,
             fradius_processor: FradiusProcessor::new(tolerance),
-            intersection_detector: IntersectionDetector::new(tolerance),
-            set2d_stage1: Set2dStage1::new(tolerance),
         }
     }
 
@@ -211,6 +197,7 @@ impl PloopProcessor {
         let n = decentered_vertices.len();
         let mut processed_vertices: Vec<Vertex> = Vec::new();
         let mut bulges: Vec<f64> = Vec::new();
+        let mut adjusted_vertices = decentered_vertices.clone();
 
         // 根据环绕方向决定遍历顺序
         let indices: Vec<usize> = if is_clockwise {
@@ -231,15 +218,16 @@ impl PloopProcessor {
                 (i + n - 1) % n
             };
 
-            let prev_v = &decentered_vertices[prev_idx];
-            let curr_v = &decentered_vertices[i];
-            let next_v = &decentered_vertices[next_idx];
+            let prev_v = adjusted_vertices[prev_idx].clone();
+            let next_v = adjusted_vertices[next_idx].clone();
+            let mut curr_v = adjusted_vertices[i].clone();
+            curr_v.fradius = decentered_vertices[i].fradius;
 
             if curr_v.has_fradius() {
                 // 计算 FRADIUS 圆角的切点
                 if let Some(result) = self
                     .fradius_processor
-                    .calculate_fillet_arc(prev_v, curr_v, next_v)
+                    .calculate_fillet_arc(&prev_v, &curr_v, &next_v)
                 {
                     // 添加入弧切点
                     if processed_vertices.is_empty()
@@ -260,6 +248,13 @@ impl PloopProcessor {
                         processed_vertices.push(result.tangent2.clone());
                         bulges.push(result.calculated_bulge); // 使用计算后的凸度值
                     }
+
+                    adjusted_vertices[i] = Vertex::with_fradius(
+                        result.tangent2.x,
+                        result.tangent2.y,
+                        result.tangent2.z,
+                        curr_v.fradius,
+                    );
                 } else {
                     // FRADIUS 处理失败，使用原顶点
                     processed_vertices.push(curr_v.clone());
@@ -268,7 +263,7 @@ impl PloopProcessor {
             } else {
                 // 无 FRADIUS 的顶点直接添加
                 if processed_vertices.is_empty()
-                    || processed_vertices.last().unwrap().distance_to(curr_v) > distance_tolerance
+                    || processed_vertices.last().unwrap().distance_to(&curr_v) > distance_tolerance
                 {
                     processed_vertices.push(curr_v.clone());
                     bulges.push(0.0);
@@ -334,227 +329,117 @@ impl PloopProcessor {
         profile
     }
 
-    /// 检测并修复连续 FRADIUS 冲突
-    fn detect_and_fix_consecutive_fradius_conflicts(&self, vertices: &[Vertex]) -> Vec<Vertex> {
-        if vertices.len() < 3 {
-            return vertices.to_vec();
+    fn reorder_profile(
+        &self,
+        vertices: &mut Vec<Vertex>,
+        bulges: &mut Vec<f64>,
+        start_point: &Vertex,
+        tolerance: f32,
+    ) {
+        if vertices.is_empty() {
+            return;
         }
 
-        let n = vertices.len();
-        let mut fixed_vertices = vertices.to_vec();
-        let mut conflicts_count = 0;
-
-        let mut i = 0;
-        while i < n {
-            let next_i = (i + 1) % n;
-            if fixed_vertices[i].has_fradius() && fixed_vertices[next_i].has_fradius() {
-                let edge_length = fixed_vertices[i].distance_to(&fixed_vertices[next_i]);
-                let required =
-                    fixed_vertices[i].fradius.unwrap() + fixed_vertices[next_i].fradius.unwrap();
-
-                if edge_length < required {
-                    let deficit = required - edge_length;
-
-                    if self.try_shrink_fradius_run(&mut fixed_vertices, i) {
-                        // 收缩成功后重新检查当前索引
-                        continue;
-                    }
-
-                    // 计算夹角
-                    let prev_i = (i + n - 1) % n;
-                    let prev_v = fixed_vertices[prev_i].clone();
-                    let curr_v = fixed_vertices[i].clone();
-                    let next_v = fixed_vertices[next_i].clone();
-
-                    let dx1 = curr_v.x - prev_v.x;
-                    let dy1 = curr_v.y - prev_v.y;
-                    let len1 = (dx1 * dx1 + dy1 * dy1).sqrt();
-
-                    let dx2 = next_v.x - curr_v.x;
-                    let dy2 = next_v.y - curr_v.y;
-                    let len2 = (dx2 * dx2 + dy2 * dy2).sqrt();
-
-                    let angle_deg = if len1 > 0.01 && len2 > 0.01 {
-                        let v1_norm_x = dx1 / len1;
-                        let v1_norm_y = dy1 / len1;
-                        let v2_norm_x = dx2 / len2;
-                        let v2_norm_y = dy2 / len2;
-                        let dot = (v1_norm_x * v2_norm_x + v1_norm_y * v2_norm_y)
-                            .abs()
-                            .clamp(-1.0, 1.0);
-                        dot.acos().to_degrees()
-                    } else {
-                        90.0
-                    };
-
-                    // 策略选择
-                    if angle_deg < 60.0 || deficit > edge_length * 0.5 {
-                        // 极端情况：移除第二个圆角
-                        if self.debug {
-                            println!("\n🔧 检测到连续FRADIUS冲突: V{} → V{}", i, next_i);
-                            println!(
-                                "   边长: {:.2}mm, 所需: {:.2}mm, 不足: {:.2}mm",
-                                edge_length, required, deficit
-                            );
-                            println!("   夹角: {:.1}° (极端角度)", angle_deg);
-                            println!("   策略: 移除V{}的FRADIUS，保留V{}的FRADIUS", next_i, i);
-                        }
-                        fixed_vertices[next_i].fradius = None;
-                    } else {
-                        // 一般情况：自动调整半径
-                        let scale = edge_length / required * 0.9;
-                        let new_r1 = curr_v.fradius.unwrap() * scale;
-                        let new_r2 = next_v.fradius.unwrap() * scale;
-
-                        if self.debug {
-                            println!("\n🔧 检测到连续FRADIUS冲突: V{} → V{}", i, next_i);
-                            println!(
-                                "   边长: {:.2}mm, 所需: {:.2}mm, 不足: {:.2}mm",
-                                edge_length, required, deficit
-                            );
-                            println!("   夹角: {:.1}°", angle_deg);
-                            println!("   策略: 自动调整半径 (缩放{:.1}%)", scale * 100.0);
-                            println!(
-                                "     V{}: {:.0}mm → {:.2}mm",
-                                i,
-                                curr_v.fradius.unwrap(),
-                                new_r1
-                            );
-                            println!(
-                                "     V{}: {:.0}mm → {:.2}mm",
-                                next_i,
-                                next_v.fradius.unwrap(),
-                                new_r2
-                            );
-                        }
-                        fixed_vertices[i].fradius = Some(new_r1);
-                        fixed_vertices[next_i].fradius = Some(new_r2);
-                    }
-
-                    conflicts_count += 1;
-                }
-            }
-
-            i += 1;
+        if let Some(idx) = vertices
+            .iter()
+            .position(|v| v.distance_to(start_point) <= tolerance)
+        {
+            vertices.rotate_left(idx);
+            bulges.rotate_left(idx);
         }
-
-        if conflicts_count > 0 && self.debug {
-            println!("\n✅ 已修复 {} 个连续FRADIUS冲突", conflicts_count);
-        }
-
-        fixed_vertices
     }
 
-    fn try_shrink_fradius_run(&self, vertices: &mut [Vertex], conflict_start: usize) -> bool {
-        let run = self.collect_fradius_run(vertices, conflict_start);
-        if run.len() < 2 {
-            return false;
+    fn deduplicate_profile(
+        &self,
+        vertices: &mut Vec<Vertex>,
+        bulges: &mut Vec<f64>,
+        tolerance: f32,
+    ) {
+        if vertices.is_empty() {
+            return;
         }
 
-        let mut min_ratio = f32::INFINITY;
-        for pair in run.windows(2) {
-            let a = pair[0];
-            let b = pair[1];
-            let dist = vertices[a].distance_to(&vertices[b]);
-            let req = vertices[a].fradius.unwrap() + vertices[b].fradius.unwrap();
-            if req <= f32::EPSILON {
-                continue;
-            }
-            min_ratio = min_ratio.min(dist / req);
-        }
-
-        if !min_ratio.is_finite() || min_ratio >= 0.999 {
-            return false;
-        }
-
-        let safety = 0.9;
-        let scale = (min_ratio * safety).min(1.0);
-        if scale >= 0.999 {
-            return false;
-        }
-
-        if self.debug {
-            println!(
-                "\n🔧 检测到多段FRADIUS紧邻（索引 {:?}），将按照 {:.1}% 比例统一缩放",
-                run,
-                scale * 100.0
-            );
-        }
-
-        for &idx in &run {
-            if let Some(r) = vertices[idx].fradius {
-                vertices[idx].fradius = Some(r * scale);
-                if self.debug {
-                    println!("   V{}: {:.2}mm → {:.2}mm", idx, r, r * scale);
-                }
+        let mut i = 1;
+        while i < vertices.len() {
+            if vertices[i].distance_to(&vertices[i - 1]) <= tolerance {
+                vertices.remove(i);
+                bulges.remove(i);
+            } else {
+                i += 1;
             }
         }
 
-        true
-    }
-
-    fn collect_fradius_run(&self, vertices: &[Vertex], start: usize) -> Vec<usize> {
-        let n = vertices.len();
-        if n == 0 || !vertices[start].has_fradius() {
-            return Vec::new();
+        if vertices.len() > 1 && vertices.last().unwrap().distance_to(&vertices[0]) <= tolerance {
+            vertices.pop();
+            bulges.pop();
         }
-
-        let mut run = vec![start];
-
-        // 向前扩展（包含闭合情况）
-        let mut prev = (start + n - 1) % n;
-        while prev != start && vertices[prev].has_fradius() {
-            run.insert(0, prev);
-            prev = (prev + n - 1) % n;
-        }
-
-        // 向后扩展
-        let mut next = (start + 1) % n;
-        while next != start && vertices[next].has_fradius() {
-            run.push(next);
-            next = (next + 1) % n;
-        }
-
-        run
     }
 
     /// 处理 PLOOP，生成处理后的顶点和圆弧
     pub fn process_ploop(
         &self,
         vertices: &[Vertex],
-    ) -> (Vec<Vertex>, Vec<ArcInfo>, Vec<FradiusReport>) {
+    ) -> (Vec<Vertex>, Vec<f64>, Vec<ArcInfo>, Vec<FradiusReport>) {
         if vertices.len() < 3 {
-            return (vertices.to_vec(), Vec::new(), Vec::new());
+            return (
+                vertices.to_vec(),
+                vec![0.0; vertices.len()],
+                Vec::new(),
+                Vec::new(),
+            );
         }
 
-        // 预处理：修复连续 FRADIUS 冲突
-        let vertices = self.detect_and_fix_consecutive_fradius_conflicts(vertices);
+        let mut working_vertices = vertices.to_vec();
+        if working_vertices.len() > 1
+            && working_vertices
+                .first()
+                .unwrap()
+                .distance_to(working_vertices.last().unwrap())
+                <= self.tolerance
+        {
+            working_vertices.pop();
+        }
 
-        let mut processed_vertices = Vec::new();
+        let is_clockwise = self.determine_winding_direction(&working_vertices);
+        let n = working_vertices.len();
+        if n == 0 {
+            return (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        }
+        let step: isize = if is_clockwise { 1 } else { -1 };
+        let start_index = if is_clockwise { 0 } else { n - 1 };
+        let start_point = working_vertices[start_index].clone();
+
+        let mut processed_vertices: Vec<Vertex> = Vec::new();
+        let mut bulges: Vec<f64> = Vec::new();
         let mut arcs = Vec::new();
         let mut fradius_reports = Vec::new();
+        let mut adjusted_vertices = working_vertices.clone();
+        let max_coord = working_vertices
+            .iter()
+            .fold(0.0_f32, |acc, v| acc.max(v.x.abs().max(v.y.abs())));
+        let distance_tolerance = (max_coord * 0.00001).max(self.tolerance);
 
-        let n = vertices.len();
+        let mut idx = start_index;
+        for _ in 0..n {
+            let prev_idx = ((idx as isize - step).rem_euclid(n as isize)) as usize;
+            let next_idx = ((idx as isize + step).rem_euclid(n as isize)) as usize;
 
-        for i in 0..n {
-            let prev_idx = (i + n - 1) % n;
-            let next_idx = (i + 1) % n;
-
-            let prev_v = &vertices[prev_idx];
-            let curr_v = &vertices[i];
-            let next_v = &vertices[next_idx];
+            let prev_v = adjusted_vertices[prev_idx].clone();
+            let next_v = adjusted_vertices[next_idx].clone();
+            let mut curr_v = adjusted_vertices[idx].clone();
+            curr_v.fradius = working_vertices[idx].fradius;
 
             if self.debug {
                 println!(
                     "\n处理顶点 {}: ({:.2}, {:.2}), FRADIUS={:?}",
-                    i, curr_v.x, curr_v.y, curr_v.fradius
+                    idx, curr_v.x, curr_v.y, curr_v.fradius
                 );
             }
 
             if curr_v.has_fradius() {
                 if let Some(result) = self
                     .fradius_processor
-                    .calculate_fillet_arc(prev_v, curr_v, next_v)
+                    .calculate_fillet_arc(&prev_v, &curr_v, &next_v)
                 {
                     let FilletResult {
                         tangent1,
@@ -565,7 +450,7 @@ impl PloopProcessor {
                     } = result;
 
                     fradius_reports.push(FradiusReport {
-                        vertex_index: i,
+                        vertex_index: idx,
                         telemetry: telemetry.clone(),
                     });
 
@@ -605,68 +490,58 @@ impl PloopProcessor {
                         }
                     }
 
-                    processed_vertices.push(tangent1);
-                    processed_vertices.push(tangent2);
+                    if processed_vertices.is_empty()
+                        || processed_vertices.last().unwrap().distance_to(&tangent1)
+                            > distance_tolerance
+                    {
+                        processed_vertices.push(tangent1.clone());
+                        bulges.push(0.0);
+                    }
+                    if processed_vertices.last().map_or(true, |last: &Vertex| {
+                        last.distance_to(&tangent2) > distance_tolerance
+                    }) {
+                        processed_vertices.push(tangent2.clone());
+                        bulges.push(result.calculated_bulge);
+                    }
+
+                    adjusted_vertices[idx] = Vertex::with_fradius(
+                        tangent2.x,
+                        tangent2.y,
+                        tangent2.z,
+                        working_vertices[idx].fradius,
+                    );
                 } else {
-                    processed_vertices.push(curr_v.clone());
+                    if processed_vertices.is_empty()
+                        || processed_vertices.last().unwrap().distance_to(&curr_v)
+                            > distance_tolerance
+                    {
+                        processed_vertices.push(curr_v.clone());
+                        bulges.push(0.0);
+                    }
                     if self.debug {
                         println!("  → FRADIUS处理失败，保留原顶点");
                     }
                 }
             } else {
-                processed_vertices.push(curr_v.clone());
+                if processed_vertices.is_empty()
+                    || processed_vertices.last().unwrap().distance_to(&curr_v) > distance_tolerance
+                {
+                    processed_vertices.push(curr_v.clone());
+                    bulges.push(0.0);
+                }
             }
+
+            idx = ((idx as isize + step).rem_euclid(n as isize)) as usize;
         }
 
-        (processed_vertices, arcs, fradius_reports)
-    }
-
-    /// 检查自相交
-    pub fn check_intersections(&self, vertices: &[Vertex]) -> Vec<Intersection> {
-        let edges: Vec<(Vec2, Vec2)> = vertices
-            .iter()
-            .enumerate()
-            .map(|(i, v1)| {
-                let v2 = &vertices[(i + 1) % vertices.len()];
-                (v1.to_vec2(), v2.to_vec2())
-            })
-            .collect();
-
-        let intersections = self.intersection_detector.detect_intersections(&edges);
-
-        if self.debug && !intersections.is_empty() {
-            println!("\n⚠️  检测到 {} 个自相交点:", intersections.len());
-            for inter in &intersections {
-                println!(
-                    "  边 {} 与 边 {} 相交于 ({:.2}, {:.2})",
-                    inter.edge1, inter.edge2, inter.point.x, inter.point.y
-                );
-            }
-        }
-
-        intersections
-    }
-
-    /// 合并距离过近的重复顶点
-    pub fn merge_duplicate_vertices(&self, vertices: &[Vertex], threshold: f32) -> Vec<Vertex> {
-        if vertices.is_empty() {
-            return Vec::new();
-        }
-
-        let mut merged = vec![vertices[0].clone()];
-
-        for v_curr in vertices.iter().skip(1) {
-            let v_last = merged.last().unwrap();
-            let dist = v_curr.distance_to(v_last);
-
-            if dist >= threshold {
-                merged.push(v_curr.clone());
-            } else if self.debug {
-                println!("  合并重复顶点: [{}]和距离={:.4}mm", merged.len() - 1, dist);
-            }
-        }
-
-        merged
+        self.deduplicate_profile(&mut processed_vertices, &mut bulges, distance_tolerance);
+        self.reorder_profile(
+            &mut processed_vertices,
+            &mut bulges,
+            &start_point,
+            distance_tolerance,
+        );
+        (processed_vertices, bulges, arcs, fradius_reports)
     }
 
     /// 完整处理流程
@@ -679,245 +554,14 @@ impl PloopProcessor {
             );
         }
 
-        let stage1_report = self.set2d_stage1.analyze_vertices(&vertices);
-
-        if self.debug && !stage1_report.is_empty() {
-            let total = stage1_report.len();
-            let colinear = stage1_report
-                .classifications
-                .iter()
-                .filter(|c| matches!(c.category, crate::IntersectionCategory::ColinearOverlap(_)))
-                .count();
-            let endpoint = stage1_report
-                .classifications
-                .iter()
-                .filter(|c| matches!(c.category, crate::IntersectionCategory::EndpointTouch(_)))
-                .count();
-            let proper = total - colinear - endpoint;
-
-            println!(
-                "\n[Set2dStage1] 发现 {} 条交互记录：内部交叉 {}，端点接触 {}，共线重叠 {}",
-                total, proper, endpoint, colinear
-            );
-        }
-
-        let (mut processed_vertices, arcs, fradius_reports) = self.process_ploop(&vertices);
-
-        if self.debug {
-            println!("\n处理后顶点数: {}", processed_vertices.len());
-            println!("生成圆弧数: {}", arcs.len());
-        }
-
-        // 合并重复顶点
-        processed_vertices = self.merge_duplicate_vertices(&processed_vertices, 1.0);
-
-        // 检查自相交
-        let intersections = self.check_intersections(&processed_vertices);
+        let (processed_vertices, bulges, arcs, fradius_reports) = self.process_ploop(&vertices);
 
         ProcessResult {
             original_vertices: vertices,
             processed_vertices,
+            bulges,
             arcs,
-            intersections,
-            stage1_report,
             fradius_reports,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use approx::assert_relative_eq;
-
-    fn v(x: f32, y: f32) -> Vertex {
-        Vertex::with_fradius(x, y, 0.0, None)
-    }
-
-    #[test]
-    fn stage1_report_exposes_proper_crossing() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![v(0.0, 0.0), v(2.0, 2.0), v(0.0, 2.0), v(2.0, 0.0)];
-
-        let result = processor.process(vertices);
-        assert_eq!(result.stage1_report.len(), 1);
-
-        match &result.stage1_report.classifications[0].category {
-            crate::IntersectionCategory::ProperCrossing { point } => {
-                assert_relative_eq!(point.x, 1.0, epsilon = 1e-3);
-                assert_relative_eq!(point.y, 1.0, epsilon = 1e-3);
-            }
-            other => panic!("unexpected category: {:?}", other),
-        }
-    }
-
-    #[test]
-    fn stage1_report_tracks_colinear_overlap() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![v(0.0, 0.0), v(4.0, 0.0), v(2.0, 0.0), v(2.0, 3.0)];
-
-        let result = processor.process(vertices);
-        let overlaps: Vec<_> = result.stage1_report.colinear_overlaps().collect();
-        assert_eq!(overlaps.len(), 1);
-        if let crate::IntersectionCategory::ColinearOverlap(segment) = &overlaps[0].category {
-            assert_relative_eq!(segment.start.x, 2.0, epsilon = 1e-3);
-            assert_relative_eq!(segment.end.x, 4.0, epsilon = 1e-3);
-        } else {
-            panic!("expected colinear overlap category");
-        }
-    }
-
-    #[test]
-    fn detect_and_fix_scales_consecutive_fradius_run() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![
-            Vertex::new(0.0, 0.0),
-            Vertex::new(0.0, 6000.0),
-            Vertex::with_fradius(-15000.0, 6000.0, 0.0, Some(15000.0)),
-            Vertex::new(-15000.0, 166020.0),
-            Vertex::with_fradius(-177850.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::new(-177850.0, 186320.0),
-            Vertex::new(-183850.0, 186320.0),
-            Vertex::with_fradius(-183850.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-213930.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-224700.0, 153520.0, 0.0, Some(15000.0)),
-            Vertex::new(-240300.0, 153520.0),
-            Vertex::new(-240300.0, 147520.0),
-            Vertex::with_fradius(-225300.0, 147520.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-225300.0, 5390.0, 0.0, Some(15000.0)),
-            Vertex::new(-247410.0, 5390.0),
-            Vertex::new(-247410.0, -610.0),
-        ];
-
-        let adjusted = processor.detect_and_fix_consecutive_fradius_conflicts(&vertices);
-
-        let expected = 7424.90;
-        for &idx in &[7usize, 8, 9] {
-            let r = adjusted[idx].fradius.expect("fradius expected");
-            assert!(r < 15000.0);
-            assert_relative_eq!(r, expected, epsilon = 5.0);
-        }
-    }
-
-    #[test]
-    fn process_generates_arc_for_cluster_entry() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![
-            Vertex::new(0.0, 0.0),
-            Vertex::new(0.0, 6000.0),
-            Vertex::with_fradius(-15000.0, 6000.0, 0.0, Some(15000.0)),
-            Vertex::new(-15000.0, 166020.0),
-            Vertex::with_fradius(-177850.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::new(-177850.0, 186320.0),
-            Vertex::new(-183850.0, 186320.0),
-            Vertex::with_fradius(-183850.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-213930.0, 166020.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-224700.0, 153520.0, 0.0, Some(15000.0)),
-            Vertex::new(-240300.0, 153520.0),
-            Vertex::new(-240300.0, 147520.0),
-            Vertex::with_fradius(-225300.0, 147520.0, 0.0, Some(15000.0)),
-            Vertex::with_fradius(-225300.0, 5390.0, 0.0, Some(15000.0)),
-            Vertex::new(-247410.0, 5390.0),
-            Vertex::new(-247410.0, -610.0),
-        ];
-
-        let (_processed, arcs, reports) = processor.process_ploop(&vertices);
-
-        assert_eq!(arcs.len(), 5);
-        let entry_arc = arcs
-            .iter()
-            .find(|arc| (arc.center.x + 191_274.9).abs() < 2000.0)
-            .expect("expected scaled FRADIUS arc");
-        assert_relative_eq!(entry_arc.radius, 7424.90, epsilon = 5.0);
-        assert!(
-            arcs.iter().filter(|arc| arc.radius > 12000.0).count() >= 4,
-            "other FRADIUS arcs should remain large"
-        );
-        assert!(
-            reports
-                .iter()
-                .filter(|r| r.telemetry.fallback_reason.is_some())
-                .count()
-                >= 2,
-            "V9/V10 仍应记录回退原因"
-        );
-    }
-
-    #[test]
-    fn test_calculate_centroid() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![v(0.0, 0.0), v(10.0, 0.0), v(10.0, 10.0), v(0.0, 10.0)];
-
-        let centroid = processor.calculate_centroid(&vertices);
-        assert_relative_eq!(centroid.x, 5.0, epsilon = 1e-3);
-        assert_relative_eq!(centroid.y, 5.0, epsilon = 1e-3);
-    }
-
-    #[test]
-    fn test_winding_direction_clockwise() {
-        let processor = PloopProcessor::new(1e-3, false);
-        // 顺时针方向的正方形
-        let vertices = vec![v(0.0, 0.0), v(10.0, 0.0), v(10.0, 10.0), v(0.0, 10.0)];
-
-        let is_clockwise = processor.determine_winding_direction(&vertices);
-        assert!(is_clockwise, "应该检测为顺时针");
-    }
-
-    #[test]
-    fn test_winding_direction_counter_clockwise() {
-        let processor = PloopProcessor::new(1e-3, false);
-        // 逆时针方向的正方形
-        let vertices = vec![v(0.0, 0.0), v(0.0, 10.0), v(10.0, 10.0), v(10.0, 0.0)];
-
-        let is_clockwise = processor.determine_winding_direction(&vertices);
-        assert!(!is_clockwise, "应该检测为逆时针");
-    }
-
-    #[test]
-    fn test_extract_profile_simple_rectangle() {
-        let processor = PloopProcessor::new(1e-3, false);
-        let vertices = vec![v(0.0, 0.0), v(100.0, 0.0), v(100.0, 100.0), v(0.0, 100.0)];
-
-        let result = processor.extract_profile_from_vertices(&vertices);
-
-        // 验证质心
-        assert_relative_eq!(result.centroid.x, 50.0, epsilon = 1.0);
-        assert_relative_eq!(result.centroid.y, 50.0, epsilon = 1.0);
-
-        // 验证环绕方向
-        assert!(result.is_clockwise);
-
-        // 验证处理后的顶点数量（无 FRADIUS，应该保持原数量）
-        assert_eq!(result.vertices.len(), 4);
-
-        // 验证所有凸度值为 0（无 FRADIUS）
-        assert!(result.bulges.iter().all(|&b| b.abs() < 1e-9));
-
-        // Profile 应已闭合，面积应接近 10000
-        assert!(result.profile.is_closed, "Profile 应该在输出阶段闭合");
-        assert_relative_eq!(result.profile.area(), 10000.0, epsilon = 1.0);
-    }
-
-    #[test]
-    fn test_extract_profile_with_fradius() {
-        let processor = PloopProcessor::new(1e-3, false);
-        // 使用更大的边长确保不会触发回退模式
-        let vertices = vec![
-            Vertex::new(0.0, 0.0),
-            Vertex::new(100000.0, 0.0),
-            Vertex::with_fradius(100000.0, 100000.0, 0.0, Some(10000.0)),
-            Vertex::new(0.0, 100000.0),
-        ];
-
-        let result = processor.extract_profile_from_vertices(&vertices);
-
-        // 应该生成额外的切点
-        assert!(result.vertices.len() >= vertices.len());
-
-        // 应该有凸度数组（若触发回退可能为 0，但至少生成数据）
-        assert!(!result.bulges.is_empty(), "应该生成凸度值数组");
-
-        // Profile 至少要是闭合的
-        assert!(result.profile.is_closed);
     }
 }

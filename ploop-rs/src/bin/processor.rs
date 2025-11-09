@@ -1,18 +1,9 @@
 //! PLOOP 主处理器 - 对应 ploop_processor.py
 
 use anyhow::Result;
-use ploop_rs::{
-    EndpointPosition, FallbackReason, IntersectionCategory, PloopProcessor, SvgGenerator,
-};
+use ploop_rs::{FallbackReason, PloopProcessor, SvgGenerator};
 use serde_json;
 use std::{collections::HashMap, env, fs::File, io::Write, path::Path};
-
-fn endpoint_pos_str(pos: EndpointPosition) -> &'static str {
-    match pos {
-        EndpointPosition::Start => "start",
-        EndpointPosition::End => "end",
-    }
-}
 
 fn fallback_reason_str(reason: FallbackReason) -> &'static str {
     match reason {
@@ -71,23 +62,6 @@ fn main() -> Result<()> {
     println!("\n处理后顶点数: {}", result.processed_vertices.len());
     println!("生成圆弧数: {}", result.arcs.len());
 
-    let stage1_total = result.stage1_report.len();
-    let stage1_colinear = result.stage1_report.colinear_overlaps().count();
-    let stage1_endpoint = result
-        .stage1_report
-        .classifications
-        .iter()
-        .filter(|c| matches!(c.category, IntersectionCategory::EndpointTouch(_)))
-        .count();
-    let stage1_proper = stage1_total.saturating_sub(stage1_colinear + stage1_endpoint);
-
-    if stage1_total > 0 {
-        println!(
-            "Set2dStage1: 总记录 {}，交叉 {}，端点 {}，共线 {}",
-            stage1_total, stage1_proper, stage1_endpoint, stage1_colinear
-        );
-    }
-
     let mut fallback_counts: HashMap<&'static str, usize> = HashMap::new();
     for report in &result.fradius_reports {
         if let Some(reason) = report.telemetry.fallback_reason {
@@ -102,6 +76,28 @@ fn main() -> Result<()> {
         for (reason, count) in fallback_counts.iter() {
             println!("  - {}: {}", reason, count);
         }
+    }
+
+    if result.processed_vertices.len() > 1 {
+        println!("\nGM Profile (Rust):");
+        let start = &result.processed_vertices[0];
+        println!(
+            "prof_rs := [ gmcprp rvec({:.5} , {:.5}) ]",
+            start.x, start.y
+        );
+        for i in 1..result.processed_vertices.len() - 1 {
+            let pt = &result.processed_vertices[i];
+            let bulge = result.bulges.get(i).copied().unwrap_or(0.0);
+            println!(
+                "gmaspn {:.6}, rvec({:.5} , {:.5}), prof_rs",
+                bulge, pt.x, pt.y
+            );
+        }
+        let closing_bulge = result.bulges.get(0).copied().unwrap_or(0.0);
+        println!(
+            "gmaesp {:.6}, rvec({:.5} , {:.5}), prof_rs",
+            closing_bulge, start.x, start.y
+        );
     }
 
     // 生成 SVG
@@ -122,13 +118,6 @@ fn main() -> Result<()> {
             "processed_vertex_count": result.processed_vertices.len(),
             "arc_count": result.arcs.len(),
             "fradius_count": result.original_vertices.iter().filter(|v| v.has_fradius()).count(),
-            "intersection_count": result.intersections.len(),
-            "set2d_stage1": {
-                "total": stage1_total,
-                "proper_crossing": stage1_proper,
-                "endpoint_touch": stage1_endpoint,
-                "colinear_overlap": stage1_colinear
-            },
             "fradius_fallbacks": {
                 "total": fallback_counts.values().sum::<usize>(),
                 "by_reason": fallback_counts
@@ -136,6 +125,26 @@ fn main() -> Result<()> {
         },
         "original_vertices": result.original_vertices,
         "processed_vertices": result.processed_vertices,
+        "gm_spans": result
+            .processed_vertices
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take(result.processed_vertices.len().saturating_sub(2))
+            .map(|(i, v)| {
+                serde_json::json!({
+                    "bulge": result.bulges.get(i).copied().unwrap_or(0.0),
+                    "point": {"x": v.x, "y": v.y}
+                })
+            })
+            .collect::<Vec<_>>(),
+        "gm_close": serde_json::json!({
+            "bulge": result.bulges.get(0).copied().unwrap_or(0.0),
+            "point": {
+                "x": result.processed_vertices.first().map(|v| v.x).unwrap_or(0.0),
+                "y": result.processed_vertices.first().map(|v| v.y).unwrap_or(0.0),
+            }
+        }),
         "arcs": result.arcs.iter().map(|arc| {
             serde_json::json!({
                 "center": {"x": arc.center.x, "y": arc.center.y},
@@ -145,41 +154,6 @@ fn main() -> Result<()> {
                 "start_point": {"x": arc.start_point.x, "y": arc.start_point.y},
                 "end_point": {"x": arc.end_point.x, "y": arc.end_point.y}
             })
-        }).collect::<Vec<_>>(),
-        "intersections": result.intersections.iter().map(|inter| {
-            serde_json::json!({
-                "edge1": inter.edge1,
-                "edge2": inter.edge2,
-                "point": {"x": inter.point.x, "y": inter.point.y}
-            })
-        }).collect::<Vec<_>>(),
-        "set2d_stage1_entries": result.stage1_report.classifications.iter().map(|entry| {
-            match &entry.category {
-                IntersectionCategory::ProperCrossing { point } => serde_json::json!({
-                    "edge1": entry.edge1,
-                    "edge2": entry.edge2,
-                    "category": "proper_crossing",
-                    "point": {"x": point.x, "y": point.y}
-                }),
-                IntersectionCategory::EndpointTouch(contact) => serde_json::json!({
-                    "edge1": entry.edge1,
-                    "edge2": entry.edge2,
-                    "category": "endpoint_touch",
-                    "point": {"x": contact.point.x, "y": contact.point.y},
-                    "edge1_pos": contact.edge1_pos.map(endpoint_pos_str),
-                    "edge2_pos": contact.edge2_pos.map(endpoint_pos_str)
-                }),
-                IntersectionCategory::ColinearOverlap(segment) => serde_json::json!({
-                    "edge1": entry.edge1,
-                    "edge2": entry.edge2,
-                    "category": "colinear_overlap",
-                    "segment": {
-                        "start": {"x": segment.start.x, "y": segment.start.y},
-                        "end": {"x": segment.end.x, "y": segment.end.y},
-                        "length": segment.length()
-                    }
-                }),
-            }
         }).collect::<Vec<_>>(),
         "fradius_reports": result.fradius_reports.iter().map(|report| {
             serde_json::json!({

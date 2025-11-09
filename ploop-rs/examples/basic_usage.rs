@@ -16,7 +16,6 @@ fn main() -> Result<()> {
     let result = processor.process(data.vertices);
 
     println!("生成了 {} 个圆弧", result.arcs.len());
-    println!("检测到 {} 个自相交点", result.intersections.len());
 
     // 生成 SVG
     let svg_gen = SvgGenerator::default();
@@ -66,31 +65,5 @@ fn main() -> Result<()> {
     )?;
 
     println!("\n✅ SVG 已生成: output_example2.svg\n");
-
-    // 示例 3: 检测自相交
-    println!("=== 示例 3: 检测自相交 ===\n");
-
-    let self_intersecting = vec![
-        Vertex::new(0.0, 0.0),
-        Vertex::new(100.0, 0.0),
-        Vertex::new(0.0, 50.0),
-        Vertex::new(100.0, 50.0),
-    ];
-
-    let processor3 = PloopProcessor::new(0.01, false);
-    let intersections = processor3.check_intersections(&self_intersecting);
-
-    if intersections.is_empty() {
-        println!("未检测到自相交");
-    } else {
-        println!("检测到 {} 个自相交点:", intersections.len());
-        for inter in &intersections {
-            println!(
-                "  边 {} 与边 {} 相交于 ({:.2}, {:.2})",
-                inter.edge1, inter.edge2, inter.point.x, inter.point.y
-            );
-        }
-    }
-
     Ok(())
 }

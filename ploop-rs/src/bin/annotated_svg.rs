@@ -1,9 +1,8 @@
 //! 生成带详细标注的SVG - 对应 generate_annotated_svg.py
 
 use anyhow::Result;
-use ploop_rs::{AnnotatedSvgGenerator, IntersectionCategory, PloopProcessor};
+use ploop_rs::{AnnotatedSvgGenerator, PloopProcessor};
 use std::env;
-use std::path::Path;
 
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
@@ -35,25 +34,6 @@ fn main() -> Result<()> {
     println!("原始顶点: {}", result.original_vertices.len());
     println!("处理后顶点: {}", result.processed_vertices.len());
     println!("圆弧数: {}", result.arcs.len());
-    if result.stage1_report.len() > 0 {
-        let colinear = result.stage1_report.colinear_overlaps().count();
-        let endpoint = result
-            .stage1_report
-            .classifications
-            .iter()
-            .filter(|c| matches!(c.category, IntersectionCategory::EndpointTouch(_)))
-            .count();
-        let proper = result.stage1_report.len() - colinear - endpoint;
-        println!(
-            "Set2dStage1: 总记录 {}，交叉 {}，端点 {}，共线 {}",
-            result.stage1_report.len(),
-            proper,
-            endpoint,
-            colinear
-        );
-    }
-    println!();
-
     // 生成详细标注SVG
     let generator = AnnotatedSvgGenerator::new();
     generator.generate(

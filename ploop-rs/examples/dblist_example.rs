@@ -20,21 +20,26 @@ fn main() -> Result<()> {
 
     for (panel_idx, panel) in framework.panels.iter().enumerate() {
         println!("\n  Panel {} 信息:", panel_idx + 1);
-        println!("    位置: ({:.2}, {:.2}, {:.2})", 
-            panel.position.x, panel.position.y, panel.position.z);
-        println!("    Y轴映射: ({:.2}, {:.2}, {:.2})", 
-            panel.orientation.y_axis.x, 
-            panel.orientation.y_axis.y, 
-            panel.orientation.y_axis.z);
-        println!("    Z轴映射: ({:.2}, {:.2}, {:.2})", 
-            panel.orientation.z_axis.x, 
-            panel.orientation.z_axis.y, 
-            panel.orientation.z_axis.z);
+        println!(
+            "    位置: ({:.2}, {:.2}, {:.2})",
+            panel.position.x, panel.position.y, panel.position.z
+        );
+        println!(
+            "    Y轴映射: ({:.2}, {:.2}, {:.2})",
+            panel.orientation.y_axis.x, panel.orientation.y_axis.y, panel.orientation.y_axis.z
+        );
+        println!(
+            "    Z轴映射: ({:.2}, {:.2}, {:.2})",
+            panel.orientation.z_axis.x, panel.orientation.z_axis.y, panel.orientation.z_axis.z
+        );
         println!("    PLOOP 数量: {}", panel.ploops.len());
 
         for (ploop_idx, ploop) in panel.ploops.iter().enumerate() {
-            println!("      PLOOP {}: {} 个顶点", 
-                ploop_idx + 1, ploop.vertices.len());
+            println!(
+                "      PLOOP {}: {} 个顶点",
+                ploop_idx + 1,
+                ploop.vertices.len()
+            );
             if let Some(height) = ploop.height {
                 println!("        高度: {:.2}mm", height);
             }
@@ -43,7 +48,8 @@ fn main() -> Result<()> {
             }
 
             // 统计 FRADIUS 顶点
-            let fradius_count = ploop.vertices
+            let fradius_count = ploop
+                .vertices
                 .iter()
                 .filter(|v| v.fradius.is_some())
                 .count();
@@ -80,14 +86,15 @@ fn main() -> Result<()> {
         println!("\n处理结果:");
         println!("  处理后顶点数: {}", result.processed_vertices.len());
         println!("  生成圆弧数: {}", result.arcs.len());
-        println!("  检测交叉点: {}", result.intersections.len());
 
         // 显示圆弧信息
         for (arc_idx, arc) in result.arcs.iter().enumerate() {
-            println!("  圆弧 {}: 半径={:.2}, 扫掠角={:.2}°", 
-                arc_idx + 1, 
-                arc.radius, 
-                arc.sweep_angle.to_degrees());
+            println!(
+                "  圆弧 {}: 半径={:.2}, 扫掠角={:.2}°",
+                arc_idx + 1,
+                arc.radius,
+                arc.sweep_angle.to_degrees()
+            );
         }
 
         // 可选：生成 SVG
@@ -106,4 +113,3 @@ fn main() -> Result<()> {
 
     Ok(())
 }
-
