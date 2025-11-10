@@ -133,7 +133,7 @@ impl FradiusProcessor {
         if tan_half_angle.abs() < tol {
             return None;
         }
-        let tangent_distance_raw = radius / tan_half_angle;
+        let tangent_distance_raw = radius * tan_half_angle;
 
         // 防止圆角切点超出边长
         let max_dist1 = (len1 - tol).max(0.0);
@@ -148,7 +148,7 @@ impl FradiusProcessor {
 
         let mut adjusted_radius = radius;
         if ratio < 0.999 {
-            adjusted_radius = tangent_distance * tan_half_angle;
+            adjusted_radius = tangent_distance / tan_half_angle;
         }
 
         // 如果切点距离被严重限制，使用回退机制
