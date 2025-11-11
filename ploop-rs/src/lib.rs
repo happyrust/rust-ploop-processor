@@ -4,6 +4,7 @@
 
 pub mod arc;
 pub mod dblist;
+pub mod debug;
 pub mod fradius;
 pub mod processor;
 pub mod profile;
