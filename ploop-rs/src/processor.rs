@@ -647,35 +647,35 @@ impl PloopProcessor {
     pub fn process(&self, vertices: Vec<Vertex>) -> ProcessResult {
         use crate::{debug_log, debug_println};
 
-        debug_println!("🔧 开始处理PLOOP顶点: EXTRUSION");
-        debug_println!("   输入顶点数: {}", vertices.len());
+        // debug_println!("🔧 开始处理PLOOP顶点: EXTRUSION");
+        // debug_println!("   输入顶点数: {}", vertices.len());
 
-        if crate::debug::is_debug_enabled() {
-            println!("原始顶点数: {}", vertices.len());
-            println!(
-                "FRADIUS顶点数: {}",
-                vertices.iter().filter(|v| v.has_fradius()).count()
-            );
-        }
+        // if crate::debug::is_debug_enabled() {
+        //     println!("原始顶点数: {}", vertices.len());
+        //     println!(
+        //         "FRADIUS顶点数: {}",
+        //         vertices.iter().filter(|v| v.has_fradius()).count()
+        //     );
+        // }
 
         let (processed_vertices, bulges, arcs, fradius_reports) = self.process_ploop(&vertices);
 
-        debug_println!("   处理后顶点数: {}", processed_vertices.len());
-        debug_println!("   生成圆弧数: {}", arcs.len());
+        // debug_println!("   处理后顶点数: {}", processed_vertices.len());
+        // debug_println!("   生成圆弧数: {}", arcs.len());
 
         // 统计 bulge > 0.001 的圆弧段数量
         let arc_segments = bulges.iter().filter(|&&b| b.abs() > 0.001).count();
-        debug_println!("   其中包含 {} 个圆弧段（bulge > 0.001）", arc_segments);
-        debug_println!(
-            "✅ PLOOP顶点处理完成，返回 {} 个顶点",
-            processed_vertices.len()
-        );
-        debug_log!(
-            "🔧 [CSG]",
-            "FRADIUS 处理完成: {} 个原始顶点 → {} 个处理后顶点",
-            vertices.len(),
-            processed_vertices.len()
-        );
+        // debug_println!("   其中包含 {} 个圆弧段（bulge > 0.001）", arc_segments);
+        // debug_println!(
+        //     "✅ PLOOP顶点处理完成，返回 {} 个顶点",
+        //     processed_vertices.len()
+        // );
+        // debug_log!(
+        //     "🔧 [CSG]",
+        //     "FRADIUS 处理完成: {} 个原始顶点 → {} 个处理后顶点",
+        //     vertices.len(),
+        //     processed_vertices.len()
+        // );
 
         ProcessResult {
             original_vertices: vertices,
