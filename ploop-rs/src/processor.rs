@@ -376,13 +376,7 @@ impl PloopProcessor {
         }
 
         if vertices.len() > 1 && vertices.last().unwrap().distance_to(&vertices[0]) <= tolerance {
-            if bulges
-                .last()
-                .copied()
-                .unwrap_or(0.0)
-                .abs()
-                <= bulge_eps
-            {
+            if bulges.last().copied().unwrap_or(0.0).abs() <= bulge_eps {
                 vertices.pop();
                 bulges.pop();
             }
@@ -434,10 +428,12 @@ impl PloopProcessor {
         {
             closing_vertex = working_vertices.pop();
         }
-        let first_vertex = working_vertices
-            .first()
-            .cloned()
-            .unwrap_or_else(|| vertices.first().cloned().unwrap_or_else(|| Vertex::new(0.0, 0.0)));
+        let first_vertex = working_vertices.first().cloned().unwrap_or_else(|| {
+            vertices
+                .first()
+                .cloned()
+                .unwrap_or_else(|| Vertex::new(0.0, 0.0))
+        });
 
         let is_clockwise = self.determine_winding_direction(&working_vertices);
         let n = working_vertices.len();
@@ -613,10 +609,7 @@ impl PloopProcessor {
                 );
             }
             if let Some(close) = closing_vertex.as_ref() {
-                println!(
-                    "[Debug] 原始闭合点: ({:.4}, {:.4})",
-                    close.x, close.y
-                );
+                println!("[Debug] 原始闭合点: ({:.4}, {:.4})", close.x, close.y);
             }
         }
 
@@ -627,14 +620,16 @@ impl PloopProcessor {
             } else {
                 &first_vertex
             };
-            self.reorder_profile(&mut processed_vertices, &mut bulges, target, distance_tolerance);
+            self.reorder_profile(
+                &mut processed_vertices,
+                &mut bulges,
+                target,
+                distance_tolerance,
+            );
             self.deduplicate_profile(&mut processed_vertices, &mut bulges, distance_tolerance);
         }
 
-        if closing_vertex.is_some()
-            && non_zero_bulges.len() == 1
-            && processed_vertices.len() > 1
-        {
+        if closing_vertex.is_some() && non_zero_bulges.len() == 1 && processed_vertices.len() > 1 {
             if let Some(first) = processed_vertices.first().cloned() {
                 let need_append = processed_vertices
                     .last()
@@ -671,9 +666,16 @@ impl PloopProcessor {
         // 统计 bulge > 0.001 的圆弧段数量
         let arc_segments = bulges.iter().filter(|&&b| b.abs() > 0.001).count();
         debug_println!("   其中包含 {} 个圆弧段（bulge > 0.001）", arc_segments);
-        debug_println!("✅ PLOOP顶点处理完成，返回 {} 个顶点", processed_vertices.len());
-        debug_log!("🔧 [CSG]", "FRADIUS 处理完成: {} 个原始顶点 → {} 个处理后顶点",
-                   vertices.len(), processed_vertices.len());
+        debug_println!(
+            "✅ PLOOP顶点处理完成，返回 {} 个顶点",
+            processed_vertices.len()
+        );
+        debug_log!(
+            "🔧 [CSG]",
+            "FRADIUS 处理完成: {} 个原始顶点 → {} 个处理后顶点",
+            vertices.len(),
+            processed_vertices.len()
+        );
 
         ProcessResult {
             original_vertices: vertices,

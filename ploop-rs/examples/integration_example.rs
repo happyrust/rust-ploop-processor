@@ -25,7 +25,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // debug::enable_debug();
 
     println!("=== PLOOP Processor Debug Example ===");
-    println!("调试模式: {}", if debug::is_debug_enabled() { "已启用" } else { "未启用" });
+    println!(
+        "调试模式: {}",
+        if debug::is_debug_enabled() {
+            "已启用"
+        } else {
+            "未启用"
+        }
+    );
     println!();
 
     // 示例 1: 简单的矩形（无 FRADIUS）

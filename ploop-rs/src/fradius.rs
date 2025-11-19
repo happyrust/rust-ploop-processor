@@ -222,37 +222,32 @@ impl FradiusProcessor {
         }
 
         // 计算圆心：取两条过切点的法线交点
-        let center = match Self::intersect_tangent_normals(
-            tangent1,
-            v1_norm,
-            tangent2,
-            v2_norm,
-            tol,
-        ) {
-            Some(center) => center,
-            None => {
-                println!("    ⚠️  切点法线平行，使用回退机制");
-                let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
-                let tangent1 = curr_pos - v1_norm * fallback_dist;
-                let tangent2 = curr_pos + v2_norm * fallback_dist;
-                let v_tangent1 =
-                    Vertex::with_fradius(tangent1.x as f32, tangent1.y as f32, vertex.z, None);
-                let v_tangent2 =
-                    Vertex::with_fradius(tangent2.x as f32, tangent2.y as f32, vertex.z, None);
+        let center =
+            match Self::intersect_tangent_normals(tangent1, v1_norm, tangent2, v2_norm, tol) {
+                Some(center) => center,
+                None => {
+                    println!("    ⚠️  切点法线平行，使用回退机制");
+                    let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
+                    let tangent1 = curr_pos - v1_norm * fallback_dist;
+                    let tangent2 = curr_pos + v2_norm * fallback_dist;
+                    let v_tangent1 =
+                        Vertex::with_fradius(tangent1.x as f32, tangent1.y as f32, vertex.z, None);
+                    let v_tangent2 =
+                        Vertex::with_fradius(tangent2.x as f32, tangent2.y as f32, vertex.z, None);
 
-                telemetry.fallback_reason = Some(FallbackReason::RadiusValidation);
-                telemetry.tangent_distance = fallback_dist as f32;
-                telemetry.effective_radius = (fallback_dist * tan_half_angle) as f32;
+                    telemetry.fallback_reason = Some(FallbackReason::RadiusValidation);
+                    telemetry.tangent_distance = fallback_dist as f32;
+                    telemetry.effective_radius = (fallback_dist * tan_half_angle) as f32;
 
-                return Some(FilletResult {
-                    tangent1: v_tangent1,
-                    tangent2: v_tangent2,
-                    calculated_bulge: 0.0,
-                    arc: None,
-                    telemetry,
-                });
-            }
-        };
+                    return Some(FilletResult {
+                        tangent1: v_tangent1,
+                        tangent2: v_tangent2,
+                        calculated_bulge: 0.0,
+                        arc: None,
+                        telemetry,
+                    });
+                }
+            };
 
         let actual_radius_start = tangent1.distance(center);
         let actual_radius_end = tangent2.distance(center);
@@ -312,10 +307,8 @@ impl FradiusProcessor {
         }
 
         // 创建切点顶点
-        let v_tangent1 =
-            Vertex::with_fradius(tangent1.x as f32, tangent1.y as f32, vertex.z, None);
-        let v_tangent2 =
-            Vertex::with_fradius(tangent2.x as f32, tangent2.y as f32, vertex.z, None);
+        let v_tangent1 = Vertex::with_fradius(tangent1.x as f32, tangent1.y as f32, vertex.z, None);
+        let v_tangent2 = Vertex::with_fradius(tangent2.x as f32, tangent2.y as f32, vertex.z, None);
 
         // 计算凸度值（基于 DLL 算法）
         // bulge = tan(span_angle / 4)

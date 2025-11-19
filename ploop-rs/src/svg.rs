@@ -242,7 +242,11 @@ impl SvgGenerator {
                 let target_point = &vertices[next_i];
                 let (tx_end, ty_end) = transform(target_point.x, target_point.y);
                 let large_arc = if arc.large_arc { 1 } else { 0 };
-                let sweep_bool = if *reversed { !arc.sweep_flag } else { arc.sweep_flag };
+                let sweep_bool = if *reversed {
+                    !arc.sweep_flag
+                } else {
+                    arc.sweep_flag
+                };
                 let svg_sweep_flag = if sweep_bool { 0 } else { 1 };
                 let scaled_radius = arc.radius * scale;
                 path_parts.push(format!(
@@ -267,13 +271,13 @@ impl SvgGenerator {
         for i in 0..n {
             let start = &vertices[i];
             let end = &vertices[(i + 1) % n];
-            let dist_direct = start.distance_to_vec2(&arc.start_point)
-                + end.distance_to_vec2(&arc.end_point);
+            let dist_direct =
+                start.distance_to_vec2(&arc.start_point) + end.distance_to_vec2(&arc.end_point);
             if dist_direct < tolerance {
                 return Some((i, false));
             }
-            let dist_reverse = start.distance_to_vec2(&arc.end_point)
-                + end.distance_to_vec2(&arc.start_point);
+            let dist_reverse =
+                start.distance_to_vec2(&arc.end_point) + end.distance_to_vec2(&arc.start_point);
             if dist_reverse < tolerance {
                 return Some((i, true));
             }
