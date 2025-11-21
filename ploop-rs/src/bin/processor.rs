@@ -1,7 +1,7 @@
 //! PLOOP 主处理器 - 对应 ploop_processor.py
 
 use anyhow::Result;
-use ploop_rs::{FallbackReason, PloopProcessor, SvgGenerator};
+use ploop_rs::{ArcInfo, FallbackReason, PloopProcessor, SvgGenerator, Vertex};
 use serde_json;
 use std::{collections::HashMap, env, fs::File, io::Write, path::Path};
 
@@ -12,20 +12,185 @@ fn fallback_reason_str(reason: FallbackReason) -> &'static str {
     }
 }
 
+fn load_vertices_from_frad_triple(input_path: &Path) -> Result<Vec<Vertex>> {
+    let file = File::open(input_path)?;
+    let raw: Vec<serde_json::Value> = serde_json::from_reader(file)?;
+
+    let mut vertices = Vec::with_capacity(raw.len());
+    for item in raw {
+        // 解析对象格式的顶点
+        if let serde_json::Value::Object(obj) = item {
+            let x = obj.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+            let y = obj.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+            let z = obj.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+            
+            let frad_opt = if let Some(frad_val) = obj.get("fradius") {
+                match frad_val {
+                    serde_json::Value::Number(n) => {
+                        let frad = n.as_f64().unwrap_or(0.0) as f32;
+                        if frad > 0.0 { Some(frad) } else { None }
+                    }
+                    serde_json::Value::Null => None,
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            
+            vertices.push(Vertex::with_fradius(x, y, z, frad_opt));
+        }
+        // 保持向后兼容：支持三元组格式
+        else if let serde_json::Value::Array(arr) = item {
+            if arr.len() >= 3 {
+                let x = arr[0].as_f64().unwrap_or(0.0) as f32;
+                let y = arr[1].as_f64().unwrap_or(0.0) as f32;
+                let frad = arr[2].as_f64().unwrap_or(0.0) as f32;
+                let frad_opt = if frad > 0.0 { Some(frad) } else { None };
+                vertices.push(Vertex::with_fradius(x, y, 0.0, frad_opt));
+            }
+        }
+    }
+
+    Ok(vertices)
+}
+
+fn run_bulge_json(input_path: &Path) -> Result<()> {
+    let file = File::open(input_path)?;
+    let raw: Vec<[f32; 3]> = serde_json::from_reader(file)?;
+
+    if raw.len() < 2 {
+        println!("Bulge JSON 顶点数不足: {}", raw.len());
+        return Ok(());
+    }
+
+    let mut vertices = Vec::with_capacity(raw.len());
+    let mut bulges = Vec::with_capacity(raw.len());
+
+    for triple in raw {
+        vertices.push(Vertex::new(triple[0], triple[1]));
+        bulges.push(triple[2] as f64);
+    }
+
+    let n = vertices.len();
+    let mut arcs: Vec<ArcInfo> = Vec::new();
+
+    for i in 0..n {
+        let b = bulges[i];
+        if b.abs() < 1e-6 {
+            continue;
+        }
+
+        let p1 = &vertices[i];
+        let p2 = &vertices[(i + 1) % n];
+
+        let dx = p2.x - p1.x;
+        let dy = p2.y - p1.y;
+        let d = (dx * dx + dy * dy).sqrt();
+        if d <= 1e-6 {
+            continue;
+        }
+
+        let b_f32 = b as f32;
+        let theta = 4.0_f32 * b_f32.atan();
+        let r = d * (1.0 + b_f32 * b_f32) / (4.0 * b_f32.abs());
+        if r <= 0.0 {
+            continue;
+        }
+
+        let angle12 = dy.atan2(dx);
+        let phi = angle12 + (std::f32::consts::FRAC_PI_2 - 2.0 * b_f32.atan());
+        let cx = p1.x + r * phi.cos();
+        let cy = p1.y + r * phi.sin();
+
+        let start_angle = (p1.y - cy).atan2(p1.x - cx);
+        let end_angle = (p2.y - cy).atan2(p2.x - cx);
+
+        let mut sweep = end_angle - start_angle;
+        if b_f32 > 0.0 && sweep <= 0.0 {
+            sweep += 2.0 * std::f32::consts::PI;
+        } else if b_f32 < 0.0 && sweep >= 0.0 {
+            sweep -= 2.0 * std::f32::consts::PI;
+        }
+
+        if (sweep - theta).abs() > 1e-3 {
+            continue;
+        }
+
+        let arc = ArcInfo::new(
+            glam::Vec2::new(cx, cy),
+            r,
+            glam::Vec2::new(p1.x, p1.y),
+            glam::Vec2::new(p2.x, p2.y),
+            start_angle,
+            sweep,
+        );
+        arcs.push(arc);
+    }
+
+    println!("Bulge JSON 模式");
+    println!("顶点数: {}", n);
+    println!("非零 bulge 段数(圆弧数): {}", arcs.len());
+
+    let output_dir = input_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("rust_results");
+    std::fs::create_dir_all(&output_dir)?;
+
+    let stem = input_path.file_stem().unwrap().to_str().unwrap();
+    let svg_file = output_dir.join(format!("{}_bulge.svg", stem));
+
+    let svg_gen = SvgGenerator::default();
+    svg_gen.generate(&vertices, &arcs, None, &svg_file)?;
+
+    println!("\n✅ Bulge SVG 已生成: {}", svg_file.display());
+
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
 
-    if args.len() < 2 {
-        eprintln!("用法: {} <input.json>", args[0]);
+    let mut bulge_mode = false;
+    let mut frad_mode = false;
+    let mut input_file: Option<String> = None;
+
+    for arg in args.iter().skip(1) {
+        if arg == "--bulge-json" {
+            bulge_mode = true;
+        } else if arg == "--frad-json" {
+            frad_mode = true;
+        } else if arg.starts_with("--") {
+            eprintln!("未知参数: {}", arg);
+            std::process::exit(1);
+        } else if input_file.is_none() {
+            input_file = Some(arg.clone());
+        } else {
+            eprintln!("多余参数: {}", arg);
+            std::process::exit(1);
+        }
+    }
+
+    if input_file.is_none() {
+        eprintln!("用法: {} [--bulge-json | --frad-json] <input.json>", args[0]);
         std::process::exit(1);
     }
 
-    let input_file = &args[1];
-    let input_path = Path::new(input_file);
+    let input_file = input_file.unwrap();
+    let input_path = Path::new(&input_file);
 
     if !input_path.exists() {
         eprintln!("❌ 文件不存在: {}", input_file);
         std::process::exit(1);
+    }
+
+    if bulge_mode && frad_mode {
+        eprintln!("❌ 不能同时使用 --bulge-json 和 --frad-json");
+        std::process::exit(1);
+    }
+
+    if bulge_mode {
+        return run_bulge_json(input_path);
     }
 
     // 生成输出文件名
@@ -47,8 +212,12 @@ fn main() -> Result<()> {
     println!("输出目录: {}", output_dir.display());
 
     // 加载数据
-    let data = processor.load_json(input_path)?;
-    let original_vertices = data.vertices;
+    let original_vertices = if frad_mode {
+        load_vertices_from_frad_triple(input_path)?
+    } else {
+        let data = processor.load_json(input_path)?;
+        data.vertices
+    };
 
     println!("\n原始顶点数: {}", original_vertices.len());
     println!(

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1600">
+  <rect width="100%" height="100%" fill="white"/>
+  <!-- 缩放比例: 1:0.10 -->
+  <!-- 圆弧标注 -->
+  <circle cx="915.00" cy="230.00" r="4" fill="orange" stroke="black" stroke-width="1"/>
+  <text x="921.00" y="224.00" font-size="10" fill="orange" font-weight="bold">C0</text>
+  <line x1="915.00" y1="230.00" x2="915.00" y2="150.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <line x1="915.00" y1="230.00" x2="835.00" y2="230.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <text x="915.00" y="190.00" font-size="11" fill="orange" font-weight="bold">R8</text>
+  <text x="923.00" y="242.00" font-size="9" fill="darkorange">↻90.0°</text>
+  <circle cx="915.00" cy="1370.00" r="4" fill="orange" stroke="black" stroke-width="1"/>
+  <text x="921.00" y="1364.00" font-size="10" fill="orange" font-weight="bold">C1</text>
+  <line x1="915.00" y1="1370.00" x2="835.00" y2="1370.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <line x1="915.00" y1="1370.00" x2="915.00" y2="1450.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <text x="875.00" y="1370.00" font-size="11" fill="orange" font-weight="bold">R8</text>
+  <text x="923.00" y="1382.00" font-size="9" fill="darkorange">↻90.0°</text>
+  <circle cx="685.00" cy="1370.00" r="4" fill="orange" stroke="black" stroke-width="1"/>
+  <text x="691.00" y="1364.00" font-size="10" fill="orange" font-weight="bold">C2</text>
+  <line x1="685.00" y1="1370.00" x2="685.00" y2="1450.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <line x1="685.00" y1="1370.00" x2="765.00" y2="1370.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <text x="685.00" y="1410.00" font-size="11" fill="orange" font-weight="bold">R8</text>
+  <text x="693.00" y="1382.00" font-size="9" fill="darkorange">↻90.0°</text>
+  <circle cx="685.00" cy="230.00" r="4" fill="orange" stroke="black" stroke-width="1"/>
+  <text x="691.00" y="224.00" font-size="10" fill="orange" font-weight="bold">C3</text>
+  <line x1="685.00" y1="230.00" x2="765.00" y2="230.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <line x1="685.00" y1="230.00" x2="685.00" y2="150.00" stroke="orange" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+  <text x="725.00" y="230.00" font-size="11" fill="orange" font-weight="bold">R8</text>
+  <text x="693.00" y="242.00" font-size="9" fill="darkorange">↻90.0°</text>
+  <!-- 原始顶点 -->
+  <circle cx="50.00" cy="50.00" r="3" fill="blue"/>
+  <text x="55.00" y="45.00" font-size="12" fill="blue">V0</text>
+  <circle cx="1550.00" cy="50.00" r="3" fill="blue"/>
+  <text x="1555.00" y="45.00" font-size="12" fill="blue">V1</text>
+  <circle cx="1550.00" cy="150.00" r="3" fill="blue"/>
+  <text x="1555.00" y="145.00" font-size="12" fill="blue">V2</text>
+  <circle cx="835.00" cy="150.00" r="5" fill="red" stroke="darkred" stroke-width="2"/>
+  <text x="842.00" y="143.00" font-size="12" fill="darkred" font-weight="bold">V3</text>
+  <text x="842.00" y="165.00" font-size="9" fill="darkred">F=8</text>
+  <circle cx="835.00" cy="1450.00" r="5" fill="red" stroke="darkred" stroke-width="2"/>
+  <text x="842.00" y="1443.00" font-size="12" fill="darkred" font-weight="bold">V4</text>
+  <text x="842.00" y="1465.00" font-size="9" fill="darkred">F=8</text>
+  <circle cx="1550.00" cy="1450.00" r="3" fill="blue"/>
+  <text x="1555.00" y="1445.00" font-size="12" fill="blue">V5</text>
+  <circle cx="1550.00" cy="1550.00" r="3" fill="blue"/>
+  <text x="1555.00" y="1545.00" font-size="12" fill="blue">V6</text>
+  <circle cx="50.00" cy="1550.00" r="3" fill="blue"/>
+  <text x="55.00" y="1545.00" font-size="12" fill="blue">V7</text>
+  <circle cx="50.00" cy="1450.00" r="3" fill="blue"/>
+  <text x="55.00" y="1445.00" font-size="12" fill="blue">V8</text>
+  <circle cx="765.00" cy="1450.00" r="5" fill="red" stroke="darkred" stroke-width="2"/>
+  <text x="772.00" y="1443.00" font-size="12" fill="darkred" font-weight="bold">V9</text>
+  <text x="772.00" y="1465.00" font-size="9" fill="darkred">F=8</text>
+  <circle cx="765.00" cy="150.00" r="5" fill="red" stroke="darkred" stroke-width="2"/>
+  <text x="772.00" y="143.00" font-size="12" fill="darkred" font-weight="bold">V10</text>
+  <text x="772.00" y="165.00" font-size="9" fill="darkred">F=8</text>
+  <circle cx="50.00" cy="150.00" r="3" fill="blue"/>
+  <text x="55.00" y="145.00" font-size="12" fill="blue">V11</text>
+  <!-- 处理后的轮廓 -->
+  <path d="M 50.00,50.00 L 1550.00,50.00 L 1550.00,150.00 L 915.00,150.00 A 80.00,80.00 0 0 0 835.00,230.00 L 835.00,1370.00 A 80.00,80.00 0 0 0 915.00,1450.00 L 1550.00,1450.00 L 1550.00,1550.00 L 50.00,1550.00 L 50.00,1450.00 L 685.00,1450.00 A 80.00,80.00 0 0 0 765.00,1370.00 L 765.00,230.00 A 80.00,80.00 0 0 0 685.00,150.00 L 50.00,150.00 L 50.00,50.00 Z" fill="none" stroke="black" stroke-width="2"/>
+  <!-- 圆弧切点 -->
+  <circle cx="915.00" cy="150.00" r="3" fill="cyan" stroke="blue" stroke-width="1"/>
+  <text x="920.00" y="153.00" font-size="8" fill="blue">T0s</text>
+  <circle cx="835.00" cy="230.00" r="3" fill="magenta" stroke="purple" stroke-width="1"/>
+  <text x="840.00" y="233.00" font-size="8" fill="purple">T0e</text>
+  <circle cx="835.00" cy="1370.00" r="3" fill="cyan" stroke="blue" stroke-width="1"/>
+  <text x="840.00" y="1373.00" font-size="8" fill="blue">T1s</text>
+  <circle cx="915.00" cy="1450.00" r="3" fill="magenta" stroke="purple" stroke-width="1"/>
+  <text x="920.00" y="1453.00" font-size="8" fill="purple">T1e</text>
+  <circle cx="685.00" cy="1450.00" r="3" fill="cyan" stroke="blue" stroke-width="1"/>
+  <text x="690.00" y="1453.00" font-size="8" fill="blue">T2s</text>
+  <circle cx="765.00" cy="1370.00" r="3" fill="magenta" stroke="purple" stroke-width="1"/>
+  <text x="770.00" y="1373.00" font-size="8" fill="purple">T2e</text>
+  <circle cx="765.00" cy="230.00" r="3" fill="cyan" stroke="blue" stroke-width="1"/>
+  <text x="770.00" y="233.00" font-size="8" fill="blue">T3s</text>
+  <circle cx="685.00" cy="150.00" r="3" fill="magenta" stroke="purple" stroke-width="1"/>
+  <text x="690.00" y="153.00" font-size="8" fill="purple">T3e</text>
+  <!-- 图例 -->
+  <rect x="1440" y="35" width="145" height="140" fill="white" stroke="black" stroke-width="1" opacity="0.9"/>
+  <text x="1450" y="50" font-size="12" font-weight="bold">图例</text>
+  <circle cx="1455" cy="68" r="3" fill="blue"/>
+  <text x="1465" y="72" font-size="10">原始顶点</text>
+  <circle cx="1455" cy="85" r="5" fill="red"/>
+  <text x="1465" y="89" font-size="10">FRADIUS顶点</text>
+  <circle cx="1455" cy="102" r="4" fill="orange"/>
+  <text x="1465" y="106" font-size="10">圆弧圆心</text>
+  <circle cx="1455" cy="119" r="3" fill="cyan"/>
+  <text x="1465" y="123" font-size="10">圆弧起点</text>
+  <circle cx="1455" cy="136" r="3" fill="magenta"/>
+  <text x="1465" y="140" font-size="10">圆弧终点</text>
+  <line x1="1450" y1="153" x2="1480" y2="153" stroke="orange" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1485" y="157" font-size="10">半径线</text>
+</svg>
