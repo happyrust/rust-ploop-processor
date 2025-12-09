@@ -50,6 +50,18 @@ impl FradiusProcessor {
         Self { tolerance }
     }
 
+    /// 保留三位小数（用于坐标和半径的一致性）
+    #[inline]
+    fn round3(v: f64) -> f64 {
+        (v * 1000.0).round() / 1000.0
+    }
+
+    /// 对 DVec2 坐标保留三位小数
+    #[inline]
+    fn round3_vec(v: DVec2) -> DVec2 {
+        DVec2::new(Self::round3(v.x), Self::round3(v.y))
+    }
+
     /// 计算经过切点且垂直于原边的两条直线交点
     fn intersect_tangent_normals(
         tangent1: DVec2,
@@ -184,9 +196,9 @@ impl FradiusProcessor {
             }
         }
 
-        // 计算切点
-        let tangent1 = curr_pos - v1_norm * tangent_distance;
-        let tangent2 = curr_pos + v2_norm * tangent_distance;
+        // 计算切点（保留三位小数）
+        let tangent1 = Self::round3_vec(curr_pos - v1_norm * tangent_distance);
+        let tangent2 = Self::round3_vec(curr_pos + v2_norm * tangent_distance);
 
         // 判断凸凹性（叉积）
         let turn_direction = v1_norm.perp_dot(v2_norm); // 实际行进方向（prev→vertex→next）
@@ -195,15 +207,15 @@ impl FradiusProcessor {
         if use_fallback {
             let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
 
-            let tangent1 = curr_pos - v1_norm * fallback_dist;
-            let tangent2 = curr_pos + v2_norm * fallback_dist;
+            let tangent1 = Self::round3_vec(curr_pos - v1_norm * fallback_dist);
+            let tangent2 = Self::round3_vec(curr_pos + v2_norm * fallback_dist);
 
             let v_tangent1 =
                 Vertex::with_fradius(tangent1.x as f32, tangent1.y as f32, vertex.z, None);
             let v_tangent2 =
                 Vertex::with_fradius(tangent2.x as f32, tangent2.y as f32, vertex.z, None);
 
-            println!("       回退切点距离: {:.2}mm", fallback_dist);
+            println!("       回退切点距离: {:.3}mm", fallback_dist);
             println!("       切点1: ({:.2}, {:.2})", tangent1.x, tangent1.y);
             println!("       切点2: ({:.2}, {:.2})", tangent2.x, tangent2.y);
 
@@ -221,10 +233,10 @@ impl FradiusProcessor {
             });
         }
 
-        // 计算圆心：取两条过切点的法线交点
+        // 计算圆心：取两条过切点的法线交点（保留三位小数）
         let center =
             match Self::intersect_tangent_normals(tangent1, v1_norm, tangent2, v2_norm, tol) {
-                Some(center) => center,
+                Some(c) => Self::round3_vec(c),
                 None => {
                     println!("    ⚠️  切点法线平行，使用回退机制");
                     let fallback_dist = tangent_distance.min(len1 * 0.3).min(len2 * 0.3);
@@ -275,7 +287,8 @@ impl FradiusProcessor {
             });
         }
 
-        let actual_radius = (actual_radius_start + actual_radius_end) * 0.5;
+        // 半径保留三位小数
+        let actual_radius = Self::round3((actual_radius_start + actual_radius_end) * 0.5);
         telemetry.effective_radius = actual_radius as f32;
 
         // 计算角度

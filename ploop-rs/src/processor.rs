@@ -459,10 +459,10 @@ impl PloopProcessor {
             let prev_idx = ((idx as isize - step).rem_euclid(n as isize)) as usize;
             let next_idx = ((idx as isize + step).rem_euclid(n as isize)) as usize;
 
-            let prev_v = adjusted_vertices[prev_idx].clone();
-            let next_v = adjusted_vertices[next_idx].clone();
-            let mut curr_v = adjusted_vertices[idx].clone();
-            curr_v.fradius = working_vertices[idx].fradius;
+            // 使用原始顶点计算圆角，避免相邻顶点被修改后导致边长缩短
+            let prev_v = working_vertices[prev_idx].clone();
+            let next_v = working_vertices[next_idx].clone();
+            let curr_v = working_vertices[idx].clone();
 
             if self.debug {
                 println!(
