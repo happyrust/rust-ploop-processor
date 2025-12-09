@@ -16,17 +16,26 @@ fn load_vertices_from_frad_triple(input_path: &Path) -> Result<Vec<Vertex>> {
     let file = File::open(input_path)?;
     let raw: Vec<serde_json::Value> = serde_json::from_reader(file)?;
 
-    // 支持嵌套数组格式 [[{...}]] - 取第一个子数组
-    let items: Vec<serde_json::Value> = if !raw.is_empty() {
-        if let serde_json::Value::Array(inner) = &raw[0] {
-            inner.clone()
+    // 支持嵌套数组格式 [[{...}]]，仅在外层只包含单个元素且该元素为对象数组时展开
+    let items: Vec<serde_json::Value> = if raw.len() == 1 {
+        if let Some(first) = raw.get(0) {
+            if let serde_json::Value::Array(inner) = first {
+                // 若子数组的元素都是对象，则将其展开为顶点列表
+                if inner.iter().all(|v| matches!(v, serde_json::Value::Object(_))) {
+                    inner.clone()
+                } else {
+                    raw
+                }
+            } else {
+                raw
+            }
         } else {
             raw
         }
     } else {
         raw
     };
-
+    
     let mut vertices = Vec::with_capacity(items.len());
     for item in items {
         // 解析对象格式的顶点

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2024-12-09
+
+### Fixed
+- **FRADIUS 圆角计算修复**: 使用原始顶点计算圆角，避免相邻顶点被修改导致边长缩短，解决了极端情况下（如 fradius = 半边长）最后一个角计算异常的问题
+- 修复四角圆角正方形处理时，最后一个角半径异常缩小的 bug
+
+### Added
+- **三位小数精度控制**: 切点、圆心、半径计算结果保留三位小数，保证数据一致性
+- **嵌套数组格式支持**: `processor` 现支持 `[[{...}]]` 格式的 JSON 输入
+
+### Changed
+- `FradiusProcessor` 新增 `round3()` 和 `round3_vec()` 辅助函数用于精度控制
+- `process_ploop()` 改为使用 `working_vertices` 而非 `adjusted_vertices` 计算圆角
+
+---
+
 ## [Unreleased]
 
 ### Added
